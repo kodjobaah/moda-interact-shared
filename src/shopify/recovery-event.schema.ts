@@ -14,10 +14,11 @@ export const ShopifyRecoveryEventSchema = z.union([
 ]);
 
 export type ShopifyRecoveryEvent =
-  | ShopifyRecoveryEventV2
-  | ShopifyCheckoutUpdatedEventV3;
+  ShopifyRecoveryEventV2 | ShopifyCheckoutUpdatedEventV3;
 
-export function parseShopifyRecoveryEvent(input: unknown): ShopifyRecoveryEvent {
+export function parseShopifyRecoveryEvent(
+  input: unknown,
+): ShopifyRecoveryEvent {
   return ShopifyRecoveryEventSchema.parse(input);
 }
 

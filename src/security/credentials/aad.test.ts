@@ -34,32 +34,47 @@ function invalid(value: () => unknown): void {
 
 test("embedding AAD golden bytes: merchant knowledge / production", () => {
   // Independently fixed against the old Admin createEmbeddingCredentialAad.
-  const expected = '{"credentialType":"EMBEDDING","environment":"PRODUCTION","keyId":"embed_v1","provider":"openai","purpose":"MERCHANT_KNOWLEDGE"}';
+  const expected =
+    '{"credentialType":"EMBEDDING","environment":"PRODUCTION","keyId":"embed_v1","provider":"openai","purpose":"MERCHANT_KNOWLEDGE"}';
   const actual = createCommerceEmbeddingCredentialAad(embedding);
   assert.deepEqual(Buffer.from(actual, "utf8"), Buffer.from(expected, "utf8"));
 });
 
 test("embedding AAD golden bytes: reference taxonomy / test", () => {
   // Independently fixed against the existing Admin/Commerce/MCP canonicalJson object.
-  const expected = '{"credentialType":"EMBEDDING","environment":"TEST","keyId":"k-2","provider":"vector-β","purpose":"REFERENCE_TAXONOMY"}';
+  const expected =
+    '{"credentialType":"EMBEDDING","environment":"TEST","keyId":"k-2","provider":"vector-β","purpose":"REFERENCE_TAXONOMY"}';
   const actual = createCommerceEmbeddingCredentialAad({
-    environment: "TEST", purpose: "REFERENCE_TAXONOMY", provider: "vector-β", keyId: "k-2",
+    environment: "TEST",
+    purpose: "REFERENCE_TAXONOMY",
+    provider: "vector-β",
+    keyId: "k-2",
   });
   assert.deepEqual(Buffer.from(actual, "utf8"), Buffer.from(expected, "utf8"));
 });
 
 test("Woo grant AAD golden bytes: fixed API/Background array format", () => {
-  const expected = '["moda-woo-rest-read-v1","shop-1","installation-2","attempt-3",4]';
-  assert.deepEqual(Buffer.from(createWooRestReadGrantAad(woo), "utf8"), Buffer.from(expected, "utf8"));
+  const expected =
+    '["moda-woo-rest-read-v1","shop-1","installation-2","attempt-3",4]';
+  assert.deepEqual(
+    Buffer.from(createWooRestReadGrantAad(woo), "utf8"),
+    Buffer.from(expected, "utf8"),
+  );
 });
 
 test("Woo grant AAD golden bytes: Unicode and escaped quote", () => {
-  const expected = '["moda-woo-rest-read-v1","shop-α","install\\\"2","attempt-4",1]';
+  const expected =
+    '["moda-woo-rest-read-v1","shop-α","install\\\"2","attempt-4",1]';
   assert.deepEqual(
-    Buffer.from(createWooRestReadGrantAad({
-      shopId: "shop-α", installationId: 'install"2',
-      authorizationAttemptId: "attempt-4", credentialVersionSnapshot: 1,
-    }), "utf8"),
+    Buffer.from(
+      createWooRestReadGrantAad({
+        shopId: "shop-α",
+        installationId: 'install"2',
+        authorizationAttemptId: "attempt-4",
+        credentialVersionSnapshot: 1,
+      }),
+      "utf8",
+    ),
     Buffer.from(expected, "utf8"),
   );
 });
@@ -85,7 +100,8 @@ test("every Woo grant identity field and snapshot changes authenticated bytes", 
     { ...woo, authorizationAttemptId: "attempt-4" },
     { ...woo, credentialVersionSnapshot: 5 },
   ];
-  for (const context of different) assert.notEqual(createWooRestReadGrantAad(context), expected);
+  for (const context of different)
+    assert.notEqual(createWooRestReadGrantAad(context), expected);
 });
 
 test("embedding rejects malformed identities, enum values and untrusted runtime inputs", () => {
@@ -109,7 +125,11 @@ test("embedding rejects malformed identities, enum values and untrusted runtime 
     { ...embedding, keyId: null },
   ];
   for (const input of malformed) {
-    invalid(() => createCommerceEmbeddingCredentialAad(input as CommerceEmbeddingCredentialAadInput));
+    invalid(() =>
+      createCommerceEmbeddingCredentialAad(
+        input as CommerceEmbeddingCredentialAadInput,
+      ),
+    );
   }
 });
 
@@ -140,8 +160,14 @@ test("Woo grant rejects invalid identifiers, versions and runtime inputs", () =>
 
 test("AAD preserves valid IDs without normalising their source bytes", () => {
   assert.notEqual(
-    createCommerceEmbeddingCredentialAad({ ...embedding, provider: "Provider" }),
-    createCommerceEmbeddingCredentialAad({ ...embedding, provider: "provider" }),
+    createCommerceEmbeddingCredentialAad({
+      ...embedding,
+      provider: "Provider",
+    }),
+    createCommerceEmbeddingCredentialAad({
+      ...embedding,
+      provider: "provider",
+    }),
   );
   assert.notEqual(
     createWooRestReadGrantAad({ ...woo, shopId: "shop-1" }),

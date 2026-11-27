@@ -73,7 +73,6 @@ export const CommerceFinalResponseSchema = z
     }),
   })
   .superRefine((value, ctx) => {
-
     if (value.answerKind === "ANSWER") {
       if (value.referralReason !== null) {
         ctx.addIssue({
@@ -145,7 +144,8 @@ export function finalResponseToolSchema(definition: CommerceResponseContract) {
     referralReason: {
       type: ["string", "null"],
       enum: [null, ...ReferralReasonSchema.options],
-      description: "For ANSWER use JSON null, not a string. For REFER_TO_STORE use exactly one allowed referral reason.",
+      description:
+        "For ANSWER use JSON null, not a string. For REFER_TO_STORE use exactly one allowed referral reason.",
     },
     detectedLanguageTag: { type: ["string", "null"], maxLength: 128 },
     detectedLanguageConfidence: {
@@ -162,7 +162,11 @@ export function finalResponseToolSchema(definition: CommerceResponseContract) {
     // Expose pinned fields at the root as well as in the ANSWER branch. Some
     // tool providers do not surface properties nested only inside allOf/oneOf.
     // Required fields remain branch-specific so referrals can still use {}.
-    details: { type: "object", properties: contract.detailsSchema.properties ?? {}, additionalProperties: false },
+    details: {
+      type: "object",
+      properties: contract.detailsSchema.properties ?? {},
+      additionalProperties: false,
+    },
   };
   return {
     type: "object",
@@ -182,7 +186,10 @@ export function finalResponseToolSchema(definition: CommerceResponseContract) {
           {
             properties: {
               answerKind: { const: "REFER_TO_STORE" },
-              referralReason: { type: "string", enum: ReferralReasonSchema.options },
+              referralReason: {
+                type: "string",
+                enum: ReferralReasonSchema.options,
+              },
               evidenceIds: { maxItems: 0 },
               details: {
                 type: "object",

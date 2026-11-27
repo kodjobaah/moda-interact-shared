@@ -87,7 +87,11 @@ for (const [network, prefix] of PUBLIC_IPV6_ALLOCATION_CIDRS) {
   PUBLIC_IPV6_ALLOCATIONS.addSubnet(network, prefix, "ipv6");
 }
 
-const NON_PUBLIC_SPECIAL_USE_CIDRS: readonly [string, number, "ipv4" | "ipv6"][] = [
+const NON_PUBLIC_SPECIAL_USE_CIDRS: readonly [
+  string,
+  number,
+  "ipv4" | "ipv6",
+][] = [
   ["0.0.0.0", 8, "ipv4"],
   ["10.0.0.0", 8, "ipv4"],
   ["100.64.0.0", 10, "ipv4"],
@@ -163,10 +167,14 @@ export function isPublicIpAddress(address: string): boolean {
     const normalized = normalizeIpAddress(address);
     return normalized !== null && isPublicIpAddress(normalized);
   }
-  const allowed = family === 4
-    ? GLOBAL_IPV4.check(address, "ipv4")
-    : PUBLIC_IPV6_ALLOCATIONS.check(address, "ipv6");
-  return allowed && !NON_PUBLIC_SPECIAL_USE.check(address, family === 4 ? "ipv4" : "ipv6");
+  const allowed =
+    family === 4
+      ? GLOBAL_IPV4.check(address, "ipv4")
+      : PUBLIC_IPV6_ALLOCATIONS.check(address, "ipv6");
+  return (
+    allowed &&
+    !NON_PUBLIC_SPECIAL_USE.check(address, family === 4 ? "ipv4" : "ipv6")
+  );
 }
 
 export async function resolveAllDnsAnswers(
@@ -245,7 +253,11 @@ export async function resolveAndValidateDestination(
   validated.sort(
     (left, right) =>
       left.family - right.family ||
-      (left.address < right.address ? -1 : left.address > right.address ? 1 : 0),
+      (left.address < right.address
+        ? -1
+        : left.address > right.address
+          ? 1
+          : 0),
   );
   return validated[0]!;
 }

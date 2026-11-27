@@ -1,8 +1,21 @@
-export type {TerminalToolDescriptor,TerminalToolSelectionInput,TerminalDecisionBinding,TerminalDecisionInput,TerminalDecisionResult,TerminalDecisionPort} from './terminal-decision.js';
-export * from './tool-transcript.js';
-import { mergeConversationProductContext, type CommerceProductObservation } from "../product-context.js";
+export type {
+  TerminalToolDescriptor,
+  TerminalToolSelectionInput,
+  TerminalDecisionBinding,
+  TerminalDecisionInput,
+  TerminalDecisionResult,
+  TerminalDecisionPort,
+} from "./terminal-decision.js";
+export * from "./tool-transcript.js";
+import {
+  mergeConversationProductContext,
+  type CommerceProductObservation,
+} from "../product-context.js";
 import { RunnerFailure, mapRunnerFailure } from "./failure.js";
-import { createCommerceTurnGraph, commerceTurnGraphRecursionLimit } from "./graph/graph.js";
+import {
+  createCommerceTurnGraph,
+  commerceTurnGraphRecursionLimit,
+} from "./graph/graph.js";
 import { initialCommerceTurnGraphState } from "./graph/state.js";
 import {
   createRootTurnLogger,
@@ -12,9 +25,16 @@ import {
   type CommerceTurnLogger,
 } from "./observability.js";
 import { prepareCommerceTurn } from "./preflight.js";
-import { createCommerceTurnRuntime, type CommerceTurnRuntime } from "./runtime.js";
+import {
+  createCommerceTurnRuntime,
+  type CommerceTurnRuntime,
+} from "./runtime.js";
 import type { RunnerDiagnosticStage } from "./diagnostics.js";
-import type { RunCommerceTurnInput, RunCommerceTurnResult, RunnerErrorCode } from "./types.js";
+import type {
+  RunCommerceTurnInput,
+  RunCommerceTurnResult,
+  RunnerErrorCode,
+} from "./types.js";
 
 export {
   PLATFORM_INSTRUCTIONS,
@@ -22,7 +42,11 @@ export {
   composeTrustedInstructions,
 } from "./instructions.js";
 export { CommerceModelInvocationFailure } from "./failure.js";
-export type { RunnerDiagnostic, RunnerDiagnosticReason, RunnerDiagnosticStage } from "./diagnostics.js";
+export type {
+  RunnerDiagnostic,
+  RunnerDiagnosticReason,
+  RunnerDiagnosticStage,
+} from "./diagnostics.js";
 export { runnerVersion } from "./version.js";
 export type {
   CommerceModelInvoker,
@@ -35,7 +59,9 @@ export type {
   RunnerTool,
 } from "./types.js";
 
-export async function runCommerceTurn(input: RunCommerceTurnInput): Promise<RunCommerceTurnResult> {
+export async function runCommerceTurn(
+  input: RunCommerceTurnInput,
+): Promise<RunCommerceTurnResult> {
   let stage: RunnerDiagnosticStage = "preflight.validate";
   let runtime: CommerceTurnRuntime | undefined;
   let logger: CommerceTurnLogger = createRootTurnLogger(input);
@@ -60,13 +86,25 @@ export async function runCommerceTurn(input: RunCommerceTurnInput): Promise<RunC
       outputTokenBudget: prepared.budgets.outputTokens,
     });
 
-    const graph = createCommerceTurnGraph({ input, prepared, runtime, logger, stats });
+    const graph = createCommerceTurnGraph({
+      input,
+      prepared,
+      runtime,
+      logger,
+      stats,
+    });
     const state = await graph.invoke(initialCommerceTurnGraphState(), {
-      recursionLimit: commerceTurnGraphRecursionLimit(prepared.budgets.modelSteps),
+      recursionLimit: commerceTurnGraphRecursionLimit(
+        prepared.budgets.modelSteps,
+      ),
     });
     modelSteps = state.modelSteps;
     remoteCalls = state.remoteCalls;
-    if (!state.finalResult) throw new RunnerFailure("INVALID_FINAL", { stage: "graph.execute", reasonCode: "MODEL_RESULT_MISSING" });
+    if (!state.finalResult)
+      throw new RunnerFailure("INVALID_FINAL", {
+        stage: "graph.execute",
+        reasonCode: "MODEL_RESULT_MISSING",
+      });
     safeLog(logger, "info", "commerce.turn.completed", {
       answerKind: state.finalResult.answerKind,
       modelSteps,
@@ -77,16 +115,44 @@ export async function runCommerceTurn(input: RunCommerceTurnInput): Promise<RunC
     return {
       ok: true,
       ...(() => {
-        if(!input.platform) return {};
+        if (!input.platform) return {};
         const observations: CommerceProductObservation[] = [];
-        for(const message of state.runtimeMessages) {
-          if(!["commerce_search_products","commerce_get_product"].includes(message.tool)) continue;
-          const result=message.result as {status?:string;data?:{products?:CommerceProductObservation["products"];product?:CommerceProductObservation["products"][number]}};
-          if(result.status !== "OK" || !result.data) continue;
-          observations.push({toolName:message.tool,products:result.data.products ?? (result.data.product?[result.data.product]:[]),observedAt:new Date(input.dependencies.now()).toISOString()});
+        for (const message of state.runtimeMessages) {
+          if (
+            !["commerce_search_products", "commerce_get_product"].includes(
+              message.tool,
+            )
+          )
+            continue;
+          const result = message.result as {
+            status?: string;
+            data?: {
+              products?: CommerceProductObservation["products"];
+              product?: CommerceProductObservation["products"][number];
+            };
+          };
+          if (result.status !== "OK" || !result.data) continue;
+          observations.push({
+            toolName: message.tool,
+            products:
+              result.data.products ??
+              (result.data.product ? [result.data.product] : []),
+            observedAt: new Date(input.dependencies.now()).toISOString(),
+          });
         }
-        const context=mergeConversationProductContext(prepared.productContext,observations,{shopId:prepared.turn.shopId,conversationId:prepared.turn.conversationId,platform:input.platform,now:input.dependencies.now()});
-        return context.references.length?{productContextUpdate:context}:{};
+        const context = mergeConversationProductContext(
+          prepared.productContext,
+          observations,
+          {
+            shopId: prepared.turn.shopId,
+            conversationId: prepared.turn.conversationId,
+            platform: input.platform,
+            now: input.dependencies.now(),
+          },
+        );
+        return context.references.length
+          ? { productContextUpdate: context }
+          : {};
       })(),
       result: state.finalResult,
       usage: { modelSteps, remoteCalls },
@@ -112,12 +178,20 @@ export async function runCommerceTurn(input: RunCommerceTurnInput): Promise<RunC
 }
 
 function failureLevel(code: RunnerErrorCode): "warn" | "error" {
-  return ["CANCELLED", "DENIED", "STALE_TURN", "BUDGET_EXHAUSTED"].includes(code)
+  return ["CANCELLED", "DENIED", "STALE_TURN", "BUDGET_EXHAUSTED"].includes(
+    code,
+  )
     ? "warn"
     : "error";
 }
-function safeFailureDuration(input: RunCommerceTurnInput, startedAt?: number): number {
+function safeFailureDuration(
+  input: RunCommerceTurnInput,
+  startedAt?: number,
+): number {
   if (startedAt === undefined) return 0;
-  try { return elapsedDuration(input, startedAt); }
-  catch { return 0; }
+  try {
+    return elapsedDuration(input, startedAt);
+  } catch {
+    return 0;
+  }
 }

@@ -33,11 +33,14 @@ function invalidAad(): never {
 }
 
 function isBoundedIdentifier(value: unknown, limit: number): value is string {
-  return typeof value === "string" &&
-    value.length >= 1 && value.length <= limit &&
+  return (
+    typeof value === "string" &&
+    value.length >= 1 &&
+    value.length <= limit &&
     value.trim().length > 0 &&
     !FORBIDDEN_ID_CHARACTERS.test(value) &&
-    !INVALID_UNICODE.test(value);
+    !INVALID_UNICODE.test(value)
+  );
 }
 
 /** Preserve the existing embedding canonical-JSON AAD bytes across writer/readers. */
@@ -45,7 +48,8 @@ export function createCommerceEmbeddingCredentialAad(
   input: CommerceEmbeddingCredentialAadInput,
 ): string {
   if (
-    input === null || typeof input !== "object" ||
+    input === null ||
+    typeof input !== "object" ||
     !CommerceEnvironmentSchema.safeParse(input.environment).success ||
     !PURPOSES.has(input.purpose) ||
     !isBoundedIdentifier(input.provider, 128) ||
@@ -66,9 +70,12 @@ export function createCommerceEmbeddingCredentialAad(
 }
 
 /** Preserve the existing Woo API/Background JSON-array AAD bytes exactly. */
-export function createWooRestReadGrantAad(input: WooRestReadGrantAadInput): string {
+export function createWooRestReadGrantAad(
+  input: WooRestReadGrantAadInput,
+): string {
   if (
-    input === null || typeof input !== "object" ||
+    input === null ||
+    typeof input !== "object" ||
     !isBoundedIdentifier(input.shopId, 128) ||
     !isBoundedIdentifier(input.installationId, 128) ||
     !isBoundedIdentifier(input.authorizationAttemptId, 128) ||

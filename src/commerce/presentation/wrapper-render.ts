@@ -1,6 +1,11 @@
 import { isShopWebsiteUrl } from "../../shop-website-url.js";
 import { ConversationProductImageBindingSchema } from "./product-image.js";
-import type { PreparedToken, PreparedWrapper, VerifiedWrapperContext, WrapperRefusal } from "./wrapper-contracts.js";
+import type {
+  PreparedToken,
+  PreparedWrapper,
+  VerifiedWrapperContext,
+  WrapperRefusal,
+} from "./wrapper-contracts.js";
 
 /** WhatsApp plain-text message maximum; reject before moderation and provider calls. */
 export const MAX_WHATSAPP_TEXT_LENGTH = 4096;
@@ -10,20 +15,33 @@ const MAX_VARIABLE_LENGTH = 2048;
 function hasDisallowedTextControl(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
-    if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) return true;
+    if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d)
+      return true;
   }
   return false;
 }
 
-function valueFor(token: PreparedToken, context: VerifiedWrapperContext): string | null {
+function valueFor(
+  token: PreparedToken,
+  context: VerifiedWrapperContext,
+): string | null {
   if (token.kind !== "variable") return null;
   const value = context.variables[token.name];
-  if (typeof value !== "string" || !value.trim() || value.length > MAX_VARIABLE_LENGTH ||
-      hasDisallowedTextControl(value) || (token.name === "shop.websiteUrl" && !isShopWebsiteUrl(value))) return null;
+  if (
+    typeof value !== "string" ||
+    !value.trim() ||
+    value.length > MAX_VARIABLE_LENGTH ||
+    hasDisallowedTextControl(value) ||
+    (token.name === "shop.websiteUrl" && !isShopWebsiteUrl(value))
+  )
+    return null;
   return value;
 }
-function renderTokens(tokens: readonly PreparedToken[], context: VerifiedWrapperContext, response: string):
-  string | null {
+function renderTokens(
+  tokens: readonly PreparedToken[],
+  context: VerifiedWrapperContext,
+  response: string,
+): string | null {
   const parts: string[] = [];
   for (const token of tokens) {
     if (token.kind === "text") parts.push(token.value);
@@ -37,8 +55,11 @@ function renderTokens(tokens: readonly PreparedToken[], context: VerifiedWrapper
   return parts.join("");
 }
 
-function renderSections(prepared: PreparedWrapper, context: VerifiedWrapperContext, response: string):
-  string | null {
+function renderSections(
+  prepared: PreparedWrapper,
+  context: VerifiedWrapperContext,
+  response: string,
+): string | null {
   const header = renderTokens(prepared.header, context, response);
   const body = renderTokens(prepared.body, context, response);
   const footer = renderTokens(prepared.footer, context, response);
@@ -60,13 +81,31 @@ export function renderPreparedWrapper(input: {
   prepared: PreparedWrapper;
   context: VerifiedWrapperContext;
   responseBody: string;
-}): { kind: "rendered"; body: string } | { kind: "rejected"; reason: WrapperRefusal } {
+}):
+  | { kind: "rendered"; body: string }
+  | { kind: "rejected"; reason: WrapperRefusal } {
   const { prepared, context, responseBody } = input;
-  if (Object.hasOwn(prepared, "productImage") && !ConversationProductImageBindingSchema.safeParse(prepared.productImage).success) return { kind: "rejected", reason: "PREPARED_INVALID" };
-  if (prepared.body.filter(token => token.kind === "responseSlot").length !== 1 ||
-      [...prepared.header, ...prepared.footer, ...prepared.conditionals.flatMap(c => c.tokens)].some(token => token.kind === "responseSlot")) return { kind: "rejected", reason: "PREPARED_INVALID" };
-  if (typeof responseBody !== "string" || !responseBody.trim() ||
-      hasDisallowedTextControl(responseBody)) {
+  if (
+    Object.hasOwn(prepared, "productImage") &&
+    !ConversationProductImageBindingSchema.safeParse(prepared.productImage)
+      .success
+  )
+    return { kind: "rejected", reason: "PREPARED_INVALID" };
+  if (
+    prepared.body.filter((token) => token.kind === "responseSlot").length !==
+      1 ||
+    [
+      ...prepared.header,
+      ...prepared.footer,
+      ...prepared.conditionals.flatMap((c) => c.tokens),
+    ].some((token) => token.kind === "responseSlot")
+  )
+    return { kind: "rejected", reason: "PREPARED_INVALID" };
+  if (
+    typeof responseBody !== "string" ||
+    !responseBody.trim() ||
+    hasDisallowedTextControl(responseBody)
+  ) {
     return { kind: "rejected", reason: "INVALID_INPUT" };
   }
   if (responseBody.length > MAX_WHATSAPP_TEXT_LENGTH) {
@@ -76,17 +115,24 @@ export function renderPreparedWrapper(input: {
   // caller-owned previousApplication handles retries after the active slot changes.
   const probe = "\u0000__MODA_RESPONSE_SLOT__\u0000";
   const envelope = renderSections(prepared, context, probe);
-  if (envelope === null) return { kind: "rejected", reason: "VARIABLE_UNAVAILABLE" };
+  if (envelope === null)
+    return { kind: "rejected", reason: "VARIABLE_UNAVAILABLE" };
   const position = envelope.indexOf(probe);
   const prefix = envelope.slice(0, position);
   const suffix = envelope.slice(position + probe.length);
-  if ((prefix || suffix) && responseBody.length > prefix.length + suffix.length &&
-      responseBody.startsWith(prefix) && responseBody.endsWith(suffix)) {
+  if (
+    (prefix || suffix) &&
+    responseBody.length > prefix.length + suffix.length &&
+    responseBody.startsWith(prefix) &&
+    responseBody.endsWith(suffix)
+  ) {
     return { kind: "rejected", reason: "ALREADY_WRAPPED" };
   }
   const rendered = renderSections(prepared, context, responseBody);
-  if (rendered === null) return { kind: "rejected", reason: "VARIABLE_UNAVAILABLE" };
-  if (hasDisallowedTextControl(rendered)) return { kind: "rejected", reason: "PREPARED_INVALID" };
+  if (rendered === null)
+    return { kind: "rejected", reason: "VARIABLE_UNAVAILABLE" };
+  if (hasDisallowedTextControl(rendered))
+    return { kind: "rejected", reason: "PREPARED_INVALID" };
   if (rendered.length > MAX_WHATSAPP_TEXT_LENGTH) {
     return { kind: "rejected", reason: "OUTPUT_TOO_LONG" };
   }

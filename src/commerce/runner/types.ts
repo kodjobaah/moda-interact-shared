@@ -21,7 +21,12 @@ export type ModelResponseSummary = {
   hasReasoningBlocks: boolean;
   contentKind: "missing" | "plain_text" | "typed_blocks" | "non_text_blocks";
 };
-export type ModelStep = { calls: ModelCall[]; outputTokens: number; text?: string; providerSummary?: ModelResponseSummary };
+export type ModelStep = {
+  calls: ModelCall[];
+  outputTokens: number;
+  text?: string;
+  providerSummary?: ModelResponseSummary;
+};
 export type ModelRequest = {
   /** Present (even empty) only for strict native current-turn tool transport. */
   toolTranscript?: readonly import("./tool-transcript.js").CurrentTurnTransportMessage[];
@@ -46,7 +51,10 @@ export type CommerceModelInvoker = {
 export type RunnerTool = {
   descriptor: ToolDescriptor;
   isAuthorized: (tool: GrantedTool, signal: AbortSignal) => Promise<boolean>;
-  execute: (arguments_: Record<string, unknown>, signal: AbortSignal) => Promise<CommerceToolResult>;
+  execute: (
+    arguments_: Record<string, unknown>,
+    signal: AbortSignal,
+  ) => Promise<CommerceToolResult>;
   extractEvidence?: (result: CommerceToolResult) => unknown[];
 };
 export type RunCommerceTurnInput = {
@@ -55,7 +63,8 @@ export type RunCommerceTurnInput = {
   /** Trusted service context only; never copied from model or tool arguments. */
   executionPurpose?: import("../definitions.js").CommerceExecutionPurpose;
   platform?: "SHOPIFY" | "WOOCOMMERCE";
-  productContext?: import("../product-context.js").CommerceConversationProductContext | null;
+  productContext?:
+    import("../product-context.js").CommerceConversationProductContext | null;
   turn: CommerceTurnIdentity;
   grant: CommerceConversationGrant;
   manifest: CommerceManifest;
@@ -82,8 +91,27 @@ export type RunCommerceTurnInput = {
   };
 };
 export type RunnerErrorCode =
-  | "INVALID_INPUT" | "INVALID_FINAL" | "BUDGET_EXHAUSTED" | "CANCELLED"
-  | "DEADLINE" | "UNAVAILABLE" | "DENIED" | "STALE_TURN" | "INCOMPATIBLE_VERSION";
+  | "INVALID_INPUT"
+  | "INVALID_FINAL"
+  | "BUDGET_EXHAUSTED"
+  | "CANCELLED"
+  | "DEADLINE"
+  | "UNAVAILABLE"
+  | "DENIED"
+  | "STALE_TURN"
+  | "INCOMPATIBLE_VERSION";
 export type RunCommerceTurnResult =
-  | { ok: true; productContextUpdate?: import("../product-context.js").CommerceConversationProductContext; result: CommerceFinalResponse; usage: { modelSteps: number; remoteCalls: number } }
-  | { ok: false; error: { code: RunnerErrorCode; retryable: boolean; diagnostic?: RunnerDiagnostic } };
+  | {
+      ok: true;
+      productContextUpdate?: import("../product-context.js").CommerceConversationProductContext;
+      result: CommerceFinalResponse;
+      usage: { modelSteps: number; remoteCalls: number };
+    }
+  | {
+      ok: false;
+      error: {
+        code: RunnerErrorCode;
+        retryable: boolean;
+        diagnostic?: RunnerDiagnostic;
+      };
+    };

@@ -14,8 +14,9 @@ export const MerchantKnowledgePurposeKeySchema = z.enum(
   MERCHANT_KNOWLEDGE_PURPOSE_KEYS,
 );
 
-export type MerchantKnowledgePurposeKey =
-  z.infer<typeof MerchantKnowledgePurposeKeySchema>;
+export type MerchantKnowledgePurposeKey = z.infer<
+  typeof MerchantKnowledgePurposeKeySchema
+>;
 
 export const MERCHANT_KNOWLEDGE_DATA_FORMAT_KEYS = [
   "WEB_PAGE",
@@ -27,10 +28,12 @@ export const MerchantKnowledgeDataFormatKeySchema = z.enum(
   MERCHANT_KNOWLEDGE_DATA_FORMAT_KEYS,
 );
 
-export type MerchantKnowledgeDataFormatKey =
-  z.infer<typeof MerchantKnowledgeDataFormatKeySchema>;
+export type MerchantKnowledgeDataFormatKey = z.infer<
+  typeof MerchantKnowledgeDataFormatKeySchema
+>;
 
-export const MERCHANT_KNOWLEDGE_FEATURE_CONFIGURATION_SCHEMA_VERSION = 1 as const;
+export const MERCHANT_KNOWLEDGE_FEATURE_CONFIGURATION_SCHEMA_VERSION =
+  1 as const;
 
 export const MerchantKnowledgeAllowedSourceTypeSchema = z
   .object({
@@ -39,8 +42,9 @@ export const MerchantKnowledgeAllowedSourceTypeSchema = z
   })
   .strict();
 
-export type MerchantKnowledgeAllowedSourceType =
-  z.infer<typeof MerchantKnowledgeAllowedSourceTypeSchema>;
+export type MerchantKnowledgeAllowedSourceType = z.infer<
+  typeof MerchantKnowledgeAllowedSourceTypeSchema
+>;
 
 export const MerchantKnowledgeFeatureConfigurationSchema = z
   .object({
@@ -70,8 +74,9 @@ export const MerchantKnowledgeFeatureConfigurationSchema = z
     }
   });
 
-export type MerchantKnowledgeFeatureConfiguration =
-  z.infer<typeof MerchantKnowledgeFeatureConfigurationSchema>;
+export type MerchantKnowledgeFeatureConfiguration = z.infer<
+  typeof MerchantKnowledgeFeatureConfigurationSchema
+>;
 
 export const MERCHANT_KNOWLEDGE_QUEUE_NAME = "merchant-knowledge" as const;
 export const MERCHANT_KNOWLEDGE_PROCESS_JOB_NAME =
@@ -88,5 +93,6 @@ export const MerchantKnowledgeProcessSourceRevisionJobSchema = z
   })
   .strict();
 
-export type MerchantKnowledgeProcessSourceRevisionJob =
-  z.infer<typeof MerchantKnowledgeProcessSourceRevisionJobSchema>;
+export type MerchantKnowledgeProcessSourceRevisionJob = z.infer<
+  typeof MerchantKnowledgeProcessSourceRevisionJobSchema
+>;

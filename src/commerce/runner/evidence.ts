@@ -1,5 +1,9 @@
 import { canonicalJson } from "../canonical-json.js";
-import { CommerceEvidenceSchema, type CommerceEvidence, type CommerceToolResult } from "../schemas.js";
+import {
+  CommerceEvidenceSchema,
+  type CommerceEvidence,
+  type CommerceToolResult,
+} from "../schemas.js";
 import { RunnerFailure } from "./failure.js";
 import { schemaIssueMetadata } from "./diagnostics.js";
 import type { CommerceTurnRuntime } from "./runtime.js";
@@ -20,24 +24,39 @@ export function collectVerifiedEvidence(input: {
   const { result, tool } = input;
   if (
     result.status !== "OK" ||
-    (result.data && typeof result.data === "object" && "source" in result.data &&
+    (result.data &&
+      typeof result.data === "object" &&
+      "source" in result.data &&
       result.data.source === "SHOPIFY_STOREFRONT")
-  ) return [];
+  )
+    return [];
   const accepted: CommerceEvidence[] = [];
   for (const raw of tool.extractEvidence?.(result) ?? []) {
     const parsedEvidence = CommerceEvidenceSchema.safeParse(raw);
-    if (!parsedEvidence.success) throw new RunnerFailure("INVALID_INPUT", {
-      stage: "evidence.validate", reasonCode: "EVIDENCE_INVALID", ...schemaIssueMetadata(parsedEvidence.error),
-    }, parsedEvidence.error);
+    if (!parsedEvidence.success)
+      throw new RunnerFailure(
+        "INVALID_INPUT",
+        {
+          stage: "evidence.validate",
+          reasonCode: "EVIDENCE_INVALID",
+          ...schemaIssueMetadata(parsedEvidence.error),
+        },
+        parsedEvidence.error,
+      );
     const evidence = parsedEvidence.data;
     const { evidenceId, ...hashInput } = evidence;
     if (
       canonicalJson(evidence.turn) !== canonicalJson(input.prepared.turn) ||
       evidence.grantId !== input.prepared.grant.id ||
       evidence.releaseId !== input.prepared.grant.releaseId ||
-      input.source.dependencies.digest(canonicalJson(hashInput)) !== evidenceId ||
+      input.source.dependencies.digest(canonicalJson(hashInput)) !==
+        evidenceId ||
       Date.parse(evidence.evaluatedAt) > input.source.dependencies.now()
-    ) throw new RunnerFailure("INVALID_FINAL", { stage: "evidence.validate", reasonCode: "EVIDENCE_INVALID" });
+    )
+      throw new RunnerFailure("INVALID_FINAL", {
+        stage: "evidence.validate",
+        reasonCode: "EVIDENCE_INVALID",
+      });
     accepted.push(evidence);
   }
   if (accepted.length > 0) {

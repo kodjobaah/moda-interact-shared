@@ -54,12 +54,14 @@ function aadBytes(value: unknown): Buffer {
   } else {
     return invalidCredential();
   }
-  if (bytes.length < 1 || bytes.length > MAX_AAD_BYTES) return invalidCredential();
+  if (bytes.length < 1 || bytes.length > MAX_AAD_BYTES)
+    return invalidCredential();
   return bytes;
 }
 
 function validEnvelope(value: unknown): value is CredentialEnvelope {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return false;
   const candidate = value as Partial<CredentialEnvelope>;
   return (
     typeof candidate.keyId === "string" &&
@@ -93,11 +95,16 @@ export function encryptCredential(input: {
   aad: string | Uint8Array;
 }): CredentialEnvelope {
   return protectCredentialOperation(() => {
-    if (typeof input !== "object" || input === null || Array.isArray(input)) return invalidCredential();
+    if (typeof input !== "object" || input === null || Array.isArray(input))
+      return invalidCredential();
     const { keyring, activeKeyId, plaintext, aad } = input;
-    if (typeof plaintext !== "string" || !isValidUnicode(plaintext)) return invalidCredential();
+    if (typeof plaintext !== "string" || !isValidUnicode(plaintext))
+      return invalidCredential();
     const plaintextBytes = Buffer.from(plaintext, "utf8");
-    if (plaintextBytes.length < 1 || plaintextBytes.length > MAX_CREDENTIAL_BYTES) {
+    if (
+      plaintextBytes.length < 1 ||
+      plaintextBytes.length > MAX_CREDENTIAL_BYTES
+    ) {
       plaintextBytes.fill(0);
       return invalidCredential();
     }
@@ -107,9 +114,14 @@ export function encryptCredential(input: {
       const keyId = resolveActiveCredentialKey(keyring, activeKeyId);
       key = getCredentialKeyBytes(keyring, keyId);
       const nonce = randomBytes(NONCE_BYTES);
-      const cipher = createCipheriv("aes-256-gcm", key, nonce, { authTagLength: AUTH_TAG_BYTES });
+      const cipher = createCipheriv("aes-256-gcm", key, nonce, {
+        authTagLength: AUTH_TAG_BYTES,
+      });
       cipher.setAAD(authenticatedData);
-      const ciphertext = Buffer.concat([cipher.update(plaintextBytes), cipher.final()]);
+      const ciphertext = Buffer.concat([
+        cipher.update(plaintextBytes),
+        cipher.final(),
+      ]);
       return Object.freeze({
         keyId,
         nonce: Uint8Array.from(nonce),
@@ -130,16 +142,22 @@ export function decryptCredential(input: {
   aad: string | Uint8Array;
 }): string {
   return protectCredentialOperation(() => {
-    if (typeof input !== "object" || input === null || Array.isArray(input)) return invalidCredential();
+    if (typeof input !== "object" || input === null || Array.isArray(input))
+      return invalidCredential();
     const { keyring, envelope, aad } = input;
     if (!validEnvelope(envelope)) return invalidCredential();
     const authenticatedData = aadBytes(aad);
     const key = getCredentialKeyBytes(keyring, envelope.keyId);
     let plaintextBytes: Buffer | undefined;
     try {
-      const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.nonce), {
-        authTagLength: AUTH_TAG_BYTES,
-      });
+      const decipher = createDecipheriv(
+        "aes-256-gcm",
+        key,
+        Buffer.from(envelope.nonce),
+        {
+          authTagLength: AUTH_TAG_BYTES,
+        },
+      );
       decipher.setAAD(authenticatedData);
       decipher.setAuthTag(Buffer.from(envelope.authTag));
       plaintextBytes = Buffer.concat([
@@ -147,7 +165,9 @@ export function decryptCredential(input: {
         decipher.final(),
       ]);
       // ignoreBOM preserves a leading U+FEFF so decrypt(encrypt(text)) is exact.
-      return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(plaintextBytes);
+      return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+        plaintextBytes,
+      );
     } finally {
       plaintextBytes?.fill(0);
       key.fill(0);

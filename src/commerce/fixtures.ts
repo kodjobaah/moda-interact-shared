@@ -10,7 +10,10 @@ import {
 } from "./response";
 import type { Digest } from "./canonical-json";
 import { responseContractCanonicalJson } from "./canonical-json";
-import type { PublishedToolDescriptor, CommerceToolDefinition } from "./definitions";
+import type {
+  PublishedToolDescriptor,
+  CommerceToolDefinition,
+} from "./definitions";
 export const exampleTool: PublishedToolDescriptor = {
   toolId: "tool-fixture",
   toolRevisionId: "revision-fixture",
@@ -58,13 +61,15 @@ export function exampleManifest(
   withTool = false,
 ): CommerceManifest {
   const capabilities = withTool
-    ? [{
-        capabilityId: "capability-fixture",
-        key: "feature_product_read",
-        featureId: "feature-fixture",
-        position: 0,
-        toolDescriptor: structuredClone(exampleTool),
-      }]
+    ? [
+        {
+          capabilityId: "capability-fixture",
+          key: "feature_product_read",
+          featureId: "feature-fixture",
+          position: 0,
+          toolDescriptor: structuredClone(exampleTool),
+        },
+      ]
     : [];
   return {
     contractVersion: "commerce.v1",
@@ -72,7 +77,12 @@ export function exampleManifest(
     runnerCompatibility: "^1.0.0",
     capabilities,
     featureBehaviours: withTool
-      ? [{ featureId: "feature-fixture", behaviourPrompt: "Synthetic Feature behavior." }]
+      ? [
+          {
+            featureId: "feature-fixture",
+            behaviourPrompt: "Synthetic Feature behavior.",
+          },
+        ]
       : [],
     selectedCapabilityKeys: capabilities.map((capability) => capability.key),
     builtInTools: [],

@@ -21,18 +21,23 @@ export const EffectiveRecoveryPolicySchema = z
   .strict()
   .superRefine((value, ctx) => {
     if (value.recoveryOfferMode === "FIXED") {
-      if (value.fixedShopifyDiscountId === null || value.fixedShopifyDiscountId.trim().length === 0) {
+      if (
+        value.fixedShopifyDiscountId === null ||
+        value.fixedShopifyDiscountId.trim().length === 0
+      ) {
         ctx.addIssue({
           code: "custom",
           path: ["fixedShopifyDiscountId"],
-          message: "fixedShopifyDiscountId is required when recoveryOfferMode is FIXED",
+          message:
+            "fixedShopifyDiscountId is required when recoveryOfferMode is FIXED",
         });
       }
     } else if (value.fixedShopifyDiscountId !== null) {
       ctx.addIssue({
         code: "custom",
         path: ["fixedShopifyDiscountId"],
-        message: "fixedShopifyDiscountId must be null when recoveryOfferMode is not FIXED",
+        message:
+          "fixedShopifyDiscountId must be null when recoveryOfferMode is not FIXED",
       });
     }
 
@@ -41,21 +46,27 @@ export const EffectiveRecoveryPolicySchema = z
         ctx.addIssue({
           code: "custom",
           path: ["followUpDelayMinutes"],
-          message: "followUpDelayMinutes is required when followUpEnabled is true",
+          message:
+            "followUpDelayMinutes is required when followUpEnabled is true",
         });
       }
     } else if (value.followUpDelayMinutes !== null) {
       ctx.addIssue({
         code: "custom",
         path: ["followUpDelayMinutes"],
-        message: "followUpDelayMinutes must be null when followUpEnabled is false",
+        message:
+          "followUpDelayMinutes must be null when followUpEnabled is false",
       });
     }
   });
 
-export type EffectiveRecoveryPolicy = z.infer<typeof EffectiveRecoveryPolicySchema>;
+export type EffectiveRecoveryPolicy = z.infer<
+  typeof EffectiveRecoveryPolicySchema
+>;
 
-export function parseEffectiveRecoveryPolicy(input: unknown): EffectiveRecoveryPolicy {
+export function parseEffectiveRecoveryPolicy(
+  input: unknown,
+): EffectiveRecoveryPolicy {
   return EffectiveRecoveryPolicySchema.parse(input);
 }
 

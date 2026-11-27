@@ -52,10 +52,12 @@ export type NodeObservabilityRuntime = {
 let runtime: NodeObservabilityRuntime | undefined;
 
 export function resolveDeploymentEnvironmentName(): string {
-  return nonEmpty(process.env.DEPLOYMENT_ENVIRONMENT_NAME)
-    ?? nonEmpty(process.env.OTEL_DEPLOYMENT_ENVIRONMENT)
-    ?? nonEmpty(process.env.NODE_ENV)
-    ?? "development";
+  return (
+    nonEmpty(process.env.DEPLOYMENT_ENVIRONMENT_NAME) ??
+    nonEmpty(process.env.OTEL_DEPLOYMENT_ENVIRONMENT) ??
+    nonEmpty(process.env.NODE_ENV) ??
+    "development"
+  );
 }
 
 export function initNodeObservability(
@@ -66,10 +68,10 @@ export function initNodeObservability(
   }
 
   const serviceName = nonEmpty(options?.serviceName) ?? "unknown-service";
-  const environment = nonEmpty(options?.environment)
-    ?? resolveDeploymentEnvironmentName();
-  const serviceNamespace = nonEmpty(options?.serviceNamespace)
-    ?? DEFAULT_NAMESPACE;
+  const environment =
+    nonEmpty(options?.environment) ?? resolveDeploymentEnvironmentName();
+  const serviceNamespace =
+    nonEmpty(options?.serviceNamespace) ?? DEFAULT_NAMESPACE;
 
   if (!nonEmpty(options?.serviceName)) {
     warnConfigurationOnce(
@@ -80,16 +82,24 @@ export function initNodeObservability(
     return runtime;
   }
 
-  const otelLogs = safeInitLogging(() => initNodeOpenTelemetryLogging({
-    serviceName,
-    environment,
-    serviceNamespace,
-  }), "OpenTelemetry Logs");
-  const loki = safeInitLogging(() => initNodeLokiLogging({
-    serviceName,
-    environment,
-    serviceNamespace,
-  }), "Loki");
+  const otelLogs = safeInitLogging(
+    () =>
+      initNodeOpenTelemetryLogging({
+        serviceName,
+        environment,
+        serviceNamespace,
+      }),
+    "OpenTelemetry Logs",
+  );
+  const loki = safeInitLogging(
+    () =>
+      initNodeLokiLogging({
+        serviceName,
+        environment,
+        serviceNamespace,
+      }),
+    "Loki",
+  );
 
   if (!options.forceEnable && envBool("OTEL_SDK_DISABLED") === true) {
     runtime = disabledRuntime(serviceName, environment, otelLogs, loki);
@@ -112,31 +122,39 @@ export function initNodeObservability(
     });
     const profile = options.instrument ?? {};
     const instrumentations = [
-      ...(profile.http ? [new HttpInstrumentation({
-        requestHook: (span, request) => {
-          const path = "path" in request ? request.path : request.url;
-          setSanitizedUrlAttributes(span, path);
-          if (
-            "protocol" in request
-            && "host" in request
-            && typeof request.protocol === "string"
-            && typeof request.host === "string"
-          ) {
-            span.setAttribute(
-              "url.full",
-              `${request.protocol}//${request.host}${sanitizedPath(path ?? "/")}`,
-            );
-          }
-        },
-      })] : []),
-      ...(profile.fetch ? [new UndiciInstrumentation({
-        requestHook: (span, request) => {
-          const path = sanitizedPath(request.path);
-          span.setAttribute("url.path", path);
-          span.setAttribute("url.full", `${request.origin}${path}`);
-          span.setAttribute("url.query", "");
-        },
-      })] : []),
+      ...(profile.http
+        ? [
+            new HttpInstrumentation({
+              requestHook: (span, request) => {
+                const path = "path" in request ? request.path : request.url;
+                setSanitizedUrlAttributes(span, path);
+                if (
+                  "protocol" in request &&
+                  "host" in request &&
+                  typeof request.protocol === "string" &&
+                  typeof request.host === "string"
+                ) {
+                  span.setAttribute(
+                    "url.full",
+                    `${request.protocol}//${request.host}${sanitizedPath(path ?? "/")}`,
+                  );
+                }
+              },
+            }),
+          ]
+        : []),
+      ...(profile.fetch
+        ? [
+            new UndiciInstrumentation({
+              requestHook: (span, request) => {
+                const path = sanitizedPath(request.path);
+                span.setAttribute("url.path", path);
+                span.setAttribute("url.full", `${request.origin}${path}`);
+                span.setAttribute("url.query", "");
+              },
+            }),
+          ]
+        : []),
       ...(profile.prisma ? [new PrismaInstrumentation()] : []),
     ];
 
@@ -199,8 +217,7 @@ export function initNodeObservability(
 }
 
 export function getNodeObservabilityRuntime():
-  | NodeObservabilityRuntime
-  | undefined {
+  NodeObservabilityRuntime | undefined {
   return runtime;
 }
 
@@ -211,7 +228,11 @@ export function resolveSampler(
   const fallbackRatio = environment === "test" ? 1 : 0.1;
 
   if (explicitRatio !== undefined) {
-    if (!Number.isFinite(explicitRatio) || explicitRatio < 0 || explicitRatio > 1) {
+    if (
+      !Number.isFinite(explicitRatio) ||
+      explicitRatio < 0 ||
+      explicitRatio > 1
+    ) {
       warnConfigurationOnce(
         "explicit-sampler-ratio",
         "invalid traceSampleRatio; using the Moda environment fallback",
@@ -259,7 +280,10 @@ function createTraceProcessor(
     return new BatchSpanProcessor(
       new OTLPTraceExporter({
         url: endpoint,
-        concurrencyLimit: positiveInt("OTEL_EXPORTER_OTLP_TRACES_CONCURRENCY_LIMIT", 2),
+        concurrencyLimit: positiveInt(
+          "OTEL_EXPORTER_OTLP_TRACES_CONCURRENCY_LIMIT",
+          2,
+        ),
       }),
       {
         maxQueueSize: positiveInt("OTEL_BSP_MAX_QUEUE_SIZE", 2048),
@@ -294,7 +318,10 @@ function createMetricReader(
     return new PeriodicExportingMetricReader({
       exporter: new OTLPMetricExporter({
         url: endpoint,
-        concurrencyLimit: positiveInt("OTEL_EXPORTER_OTLP_METRICS_CONCURRENCY_LIMIT", 2),
+        concurrencyLimit: positiveInt(
+          "OTEL_EXPORTER_OTLP_METRICS_CONCURRENCY_LIMIT",
+          2,
+        ),
       }),
       exportIntervalMillis: interval,
       exportTimeoutMillis: timeout,
@@ -341,15 +368,9 @@ function disabledRuntime(
     enabled: false,
     serviceName,
     environment,
-    forceFlush: () => settleAll([
-      otelLogs?.forceFlush(),
-      loki?.forceFlush(),
-    ]),
+    forceFlush: () => settleAll([otelLogs?.forceFlush(), loki?.forceFlush()]),
     shutdown: () => {
-      shutdownPromise ??= settleAll([
-        otelLogs?.shutdown(),
-        loki?.shutdown(),
-      ]);
+      shutdownPromise ??= settleAll([otelLogs?.shutdown(), loki?.shutdown()]);
       return shutdownPromise;
     },
   };
@@ -446,7 +467,9 @@ function signalEndpoint(
     return exact;
   }
 
-  const base = nonEmpty(process.env.OTEL_EXPORTER_OTLP_ENDPOINT)
-    ?.replace(/\/+$/, "");
+  const base = nonEmpty(process.env.OTEL_EXPORTER_OTLP_ENDPOINT)?.replace(
+    /\/+$/,
+    "",
+  );
   return base ? `${base}/v1/${suffix}` : undefined;
 }

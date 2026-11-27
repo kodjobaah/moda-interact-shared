@@ -14,30 +14,65 @@ assert.deepEqual(exportTarget, {
 });
 assert.equal(fixtureTarget, "./fixtures/meta-template-status-v2.json");
 for (const path of [exportTarget.types, exportTarget.import, fixtureTarget]) {
-  assert.ok(existsSync(resolve(root, path)), `Missing public export target: ${path}`);
+  assert.ok(
+    existsSync(resolve(root, path)),
+    `Missing public export target: ${path}`,
+  );
 }
 
-const exported = await import("@modainteract/moda-interact-shared/whatsapp-template-events");
+const exported =
+  await import("@modainteract/moda-interact-shared/whatsapp-template-events");
 for (const name of [
-  "META_TEMPLATE_STATUS_QUEUE", "META_TEMPLATE_STATUS_JOB", "META_TEMPLATE_STATUS_SCHEMA_VERSION",
-  "MetaTemplateStatusObservationV2Schema", "formatMetaTemplateStatusEventIdentity",
+  "META_TEMPLATE_STATUS_QUEUE",
+  "META_TEMPLATE_STATUS_JOB",
+  "META_TEMPLATE_STATUS_SCHEMA_VERSION",
+  "MetaTemplateStatusObservationV2Schema",
+  "formatMetaTemplateStatusEventIdentity",
   "formatMetaTemplateStatusJobId",
-]) assert.ok(name in exported, `Missing runtime API ${name}`);
+])
+  assert.ok(name in exported, `Missing runtime API ${name}`);
 
 const fixture = JSON.parse(readFileSync(resolve(root, fixtureTarget), "utf8"));
-const payload = exported.MetaTemplateStatusObservationV2Schema.parse(fixture.observation);
-assert.equal(payload.eventIdentity, exported.formatMetaTemplateStatusEventIdentity("550e8400-e29b-41d4-a716-446655440000"));
-assert.equal(fixture.expectedJobId, exported.formatMetaTemplateStatusJobId("550e8400-e29b-41d4-a716-446655440000"));
+const payload = exported.MetaTemplateStatusObservationV2Schema.parse(
+  fixture.observation,
+);
+assert.equal(
+  payload.eventIdentity,
+  exported.formatMetaTemplateStatusEventIdentity(
+    "550e8400-e29b-41d4-a716-446655440000",
+  ),
+);
+assert.equal(
+  fixture.expectedJobId,
+  exported.formatMetaTemplateStatusJobId(
+    "550e8400-e29b-41d4-a716-446655440000",
+  ),
+);
 
 const declaration = readFileSync(resolve(root, exportTarget.types), "utf8");
 assert.match(declaration, /MetaTemplateStatusObservationV2/);
-const packed = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-  cwd: root, encoding: "utf8",
-}))[0];
-const packedFiles = new Set(packed.files.map(({path}) => path));
+const packed = JSON.parse(
+  execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+    cwd: root,
+    encoding: "utf8",
+  }),
+)[0];
+const packedFiles = new Set(packed.files.map(({ path }) => path));
 for (const path of [exportTarget.import, exportTarget.types, fixtureTarget]) {
-  assert.ok(packedFiles.has(path.slice(2)), `Public export missing from tarball: ${path}`);
+  assert.ok(
+    packedFiles.has(path.slice(2)),
+    `Public export missing from tarball: ${path}`,
+  );
 }
-const source = readFileSync(resolve(root, "src/whatsapp-template-events.ts"), "utf8");
-assert.doesNotMatch(source, /from\s*["']node:/, "This entrypoint must remain browser-safe");
-console.log("ARCH-047 Meta status v2 subpath, fixture and npm tarball validated");
+const source = readFileSync(
+  resolve(root, "src/whatsapp-template-events.ts"),
+  "utf8",
+);
+assert.doesNotMatch(
+  source,
+  /from\s*["']node:/,
+  "This entrypoint must remain browser-safe",
+);
+console.log(
+  "ARCH-047 Meta status v2 subpath, fixture and npm tarball validated",
+);

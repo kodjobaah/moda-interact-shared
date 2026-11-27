@@ -18,11 +18,13 @@ test("command runner applies a bounded default timeout", async () => {
   );
 });
 
-function createDockerDouble(options: {
-  postgresPort?: number;
-  redisPort?: number;
-  failReadiness?: boolean;
-} = {}): { runDocker: DockerRunner; calls: string[][] } {
+function createDockerDouble(
+  options: {
+    postgresPort?: number;
+    redisPort?: number;
+    failReadiness?: boolean;
+  } = {},
+): { runDocker: DockerRunner; calls: string[][] } {
   const calls: string[][] = [];
   let postgresPort = options.postgresPort ?? 25432;
   let redisPort = options.redisPort ?? 26379;
@@ -62,8 +64,16 @@ test("PostgreSQL and Redis use dynamic ports and forced cleanup", async () => {
   assert.equal(postgresDetails.port, 25433);
   assert.match(postgresDetails.databaseUrl, /^postgresql:\/\/moda_test_/);
   await postgres.cleanup();
-  assert.ok(postgresDouble.calls.some((args) => args[0] === "run" && args.includes("0:5432")));
-  assert.ok(postgresDouble.calls.some((args) => args[0] === "rm" && args.includes("--volumes")));
+  assert.ok(
+    postgresDouble.calls.some(
+      (args) => args[0] === "run" && args.includes("0:5432"),
+    ),
+  );
+  assert.ok(
+    postgresDouble.calls.some(
+      (args) => args[0] === "rm" && args.includes("--volumes"),
+    ),
+  );
 
   const redisDouble = createDockerDouble({ redisPort: 26379 });
   const redis = new EphemeralRedis({
@@ -75,12 +85,27 @@ test("PostgreSQL and Redis use dynamic ports and forced cleanup", async () => {
   assert.equal(redisDetails.port, 26380);
   assert.equal(redisDetails.url, "redis://127.0.0.1:26380");
   await redis.cleanup();
-  assert.ok(redisDouble.calls.some((args) => args[0] === "run" && args.includes("0:6379")));
-  assert.ok(redisDouble.calls.some((args) => args[0] === "rm" && args.includes("--volumes")));
+  assert.ok(
+    redisDouble.calls.some(
+      (args) => args[0] === "run" && args.includes("0:6379"),
+    ),
+  );
+  assert.ok(
+    redisDouble.calls.some(
+      (args) => args[0] === "rm" && args.includes("--volumes"),
+    ),
+  );
 });
 
 test("migration deployment uses caller-controlled schema path, cwd, and database URL", async () => {
-  let received: { command: string; args: readonly string[]; cwd?: string; databaseUrl?: string } | undefined;
+  let received:
+    | {
+        command: string;
+        args: readonly string[];
+        cwd?: string;
+        databaseUrl?: string;
+      }
+    | undefined;
   await deployPrismaMigrations({
     databaseUrl: "postgresql://test-db",
     prismaSchemaPath: "database/prisma/schema.prisma",
@@ -116,8 +141,16 @@ test("orchestration exposes aliases and cleans both services when migration fail
       {
         prismaSchemaPath: "consumer/schema.prisma",
         cwd: "/consumer",
-        postgres: { runDocker: postgresDouble.runDocker, pollIntervalMs: 1, startupTimeoutMs: 10 },
-        redis: { runDocker: redisDouble.runDocker, pollIntervalMs: 1, startupTimeoutMs: 10 },
+        postgres: {
+          runDocker: postgresDouble.runDocker,
+          pollIntervalMs: 1,
+          startupTimeoutMs: 10,
+        },
+        redis: {
+          runDocker: redisDouble.runDocker,
+          pollIntervalMs: 1,
+          startupTimeoutMs: 10,
+        },
         deployMigrations: async (options) => {
           migrationCalled = options.databaseUrl.startsWith("postgresql://");
           throw new Error("migration failed");
@@ -175,7 +208,10 @@ test("parallel orchestration instances expose distinct endpoints", async () => {
     ),
   ]);
 
-  assert.notEqual(results[0].postgres.containerName, results[1].postgres.containerName);
+  assert.notEqual(
+    results[0].postgres.containerName,
+    results[1].postgres.containerName,
+  );
   assert.notEqual(results[0].databaseUrl, results[1].databaseUrl);
   assert.notEqual(results[0].redisUrl, results[1].redisUrl);
 });

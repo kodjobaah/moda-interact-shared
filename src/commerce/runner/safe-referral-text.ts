@@ -19,8 +19,10 @@ const SAFE_REFERRAL_TEXT: Readonly<Record<ModaSupportedLanguageTag, string>> = {
   ko: "현재 여기서는 이 요청을 확인하거나 처리할 수 없습니다. 매장에 직접 문의해 주세요.",
   nb: "Jeg kan ikke bekrefte eller behandle denne forespørselen her nå. Kontakt butikken direkte.",
   pl: "Nie mogę teraz zweryfikować ani zrealizować tej prośby tutaj. Skontaktuj się bezpośrednio ze sklepem.",
-  "pt-BR": "Não consigo verificar nem atender a esta solicitação por aqui no momento. Entre em contato diretamente com a loja.",
-  "pt-PT": "Neste momento, não consigo verificar nem tratar este pedido aqui. Contacte diretamente a loja.",
+  "pt-BR":
+    "Não consigo verificar nem atender a esta solicitação por aqui no momento. Entre em contato diretamente com a loja.",
+  "pt-PT":
+    "Neste momento, não consigo verificar nem tratar este pedido aqui. Contacte diretamente a loja.",
   es: "No puedo verificar ni atender esta solicitud aquí en este momento. Ponte en contacto directamente con la tienda.",
   sv: "Jag kan inte verifiera eller hantera den här begäran här just nu. Kontakta butiken direkt.",
   th: "ขณะนี้ฉันไม่สามารถตรวจสอบหรือดำเนินการตามคำขอนี้ได้ กรุณาติดต่อร้านค้าโดยตรง",

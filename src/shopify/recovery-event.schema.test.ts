@@ -36,7 +36,9 @@ function checkoutUpdatedV2Event() {
   };
 }
 
-function checkoutUpdatedV3Event(payload: Record<string, unknown> = { checkoutToken: "checkout_1" }) {
+function checkoutUpdatedV3Event(
+  payload: Record<string, unknown> = { checkoutToken: "checkout_1" },
+) {
   return {
     ...baseEnvelope(SHOPIFY_COMMERCE_EVENT_SCHEMA_VERSION_V3),
     eventType: SHOPIFY_RECOVERY_EVENT_TYPES_V3.CHECKOUT_UPDATED,
@@ -56,18 +58,23 @@ test("canonical parser accepts unchanged v2 checkout.updated and v3 checkout.upd
 
 test("v3 checkout.updated accepts absent and nullable lookup context", () => {
   const absent = parseShopifyRecoveryEvent(checkoutUpdatedV3Event());
-  const nullable = parseShopifyRecoveryEvent(checkoutUpdatedV3Event({
-    checkoutToken: "checkout_1",
-    cartToken: null,
-    checkoutCreatedAt: null,
-    abandonedCheckoutUrl: null,
-  }));
-  const populated = parseShopifyRecoveryEvent(checkoutUpdatedV3Event({
-    checkoutToken: "checkout_1",
-    cartToken: "cart_1",
-    checkoutCreatedAt: "2026-10-01T09:30:00.000Z",
-    abandonedCheckoutUrl: "https://example.myshopify.com/checkouts/checkout_1",
-  }));
+  const nullable = parseShopifyRecoveryEvent(
+    checkoutUpdatedV3Event({
+      checkoutToken: "checkout_1",
+      cartToken: null,
+      checkoutCreatedAt: null,
+      abandonedCheckoutUrl: null,
+    }),
+  );
+  const populated = parseShopifyRecoveryEvent(
+    checkoutUpdatedV3Event({
+      checkoutToken: "checkout_1",
+      cartToken: "cart_1",
+      checkoutCreatedAt: "2026-10-01T09:30:00.000Z",
+      abandonedCheckoutUrl:
+        "https://example.myshopify.com/checkouts/checkout_1",
+    }),
+  );
 
   assert.deepEqual(absent.payload, { checkoutToken: "checkout_1" });
   if (nullable.schemaVersion !== SHOPIFY_COMMERCE_EVENT_SCHEMA_VERSION_V3) {
@@ -113,11 +120,10 @@ test("canonical parser retains the remaining v2 recovery event variants", () => 
     },
   ];
 
-  assert.deepEqual(events.map((event) => parseShopifyRecoveryEvent(event).eventType), [
-    "checkout.created",
-    "cart.activity",
-    "order.completed",
-  ]);
+  assert.deepEqual(
+    events.map((event) => parseShopifyRecoveryEvent(event).eventType),
+    ["checkout.created", "cart.activity", "order.completed"],
+  );
 });
 
 test("v2 parser rejects v3-shaped context and canonical parser requires the v3 version", () => {
@@ -129,12 +135,18 @@ test("v2 parser rejects v3-shaped context and canonical parser requires the v3 v
     },
   };
   const v2VersionLabelledV3 = {
-    ...checkoutUpdatedV3Event({ checkoutToken: "checkout_1", cartToken: "cart_1" }),
+    ...checkoutUpdatedV3Event({
+      checkoutToken: "checkout_1",
+      cartToken: "cart_1",
+    }),
     schemaVersion: SHOPIFY_COMMERCE_EVENT_SCHEMA_VERSION_V2,
   };
 
   assert.throws(() => parseShopifyRecoveryEventV2(v3PayloadLabelledV2));
-  assert.equal(safeParseShopifyRecoveryEvent(v2VersionLabelledV3).success, false);
+  assert.equal(
+    safeParseShopifyRecoveryEvent(v2VersionLabelledV3).success,
+    false,
+  );
 });
 
 test("v3 checkout.updated rejects malformed and oversized optional context", () => {
@@ -143,45 +155,66 @@ test("v3 checkout.updated rejects malformed and oversized optional context", () 
     { checkoutToken: "checkout_1", cartToken: "c".repeat(101) },
     { checkoutToken: "checkout_1", checkoutCreatedAt: "not-a-date" },
     { checkoutToken: "checkout_1", abandonedCheckoutUrl: "not-a-url" },
-    { checkoutToken: "checkout_1", abandonedCheckoutUrl: `https://example.com/${"x".repeat(2048)}` },
+    {
+      checkoutToken: "checkout_1",
+      abandonedCheckoutUrl: `https://example.com/${"x".repeat(2048)}`,
+    },
   ]) {
-    assert.equal(safeParseShopifyRecoveryEvent(checkoutUpdatedV3Event(payload)).success, false);
+    assert.equal(
+      safeParseShopifyRecoveryEvent(checkoutUpdatedV3Event(payload)).success,
+      false,
+    );
   }
 });
 
 test("v3 checkout.updated rejects unknown payload and envelope fields", () => {
-  assert.equal(safeParseShopifyRecoveryEvent(checkoutUpdatedV3Event({
-    checkoutToken: "checkout_1",
-    unexpected: true,
-  })).success, false);
-  assert.equal(safeParseShopifyRecoveryEvent({
-    ...checkoutUpdatedV3Event(),
-    unexpected: true,
-  }).success, false);
+  assert.equal(
+    safeParseShopifyRecoveryEvent(
+      checkoutUpdatedV3Event({
+        checkoutToken: "checkout_1",
+        unexpected: true,
+      }),
+    ).success,
+    false,
+  );
+  assert.equal(
+    safeParseShopifyRecoveryEvent({
+      ...checkoutUpdatedV3Event(),
+      unexpected: true,
+    }).success,
+    false,
+  );
 });
 
 const VALID_CART_CORRELATION_MARKER = `m1_${"A".repeat(42)}B`;
 
 test("v3 checkout.updated round-trips the cart-correlation marker pair exactly", () => {
-  const event = parseShopifyRecoveryEvent(checkoutUpdatedV3Event({
-    checkoutToken: "checkout_1",
-    cartCorrelationMarker: VALID_CART_CORRELATION_MARKER,
-    cartCorrelationMarkerStatus: "PRESENT",
-  }));
+  const event = parseShopifyRecoveryEvent(
+    checkoutUpdatedV3Event({
+      checkoutToken: "checkout_1",
+      cartCorrelationMarker: VALID_CART_CORRELATION_MARKER,
+      cartCorrelationMarkerStatus: "PRESENT",
+    }),
+  );
 
   if (event.schemaVersion !== SHOPIFY_COMMERCE_EVENT_SCHEMA_VERSION_V3) {
     assert.fail("expected a v3 checkout.updated event");
   }
-  assert.equal(event.payload.cartCorrelationMarker, VALID_CART_CORRELATION_MARKER);
+  assert.equal(
+    event.payload.cartCorrelationMarker,
+    VALID_CART_CORRELATION_MARKER,
+  );
   assert.equal(event.payload.cartCorrelationMarkerStatus, "PRESENT");
 });
 
 test("v3 checkout.updated transports every non-present marker status without a marker", () => {
   for (const status of ["ABSENT", "INVALID", "AMBIGUOUS"] as const) {
-    const event = parseShopifyRecoveryEvent(checkoutUpdatedV3Event({
-      checkoutToken: "checkout_1",
-      cartCorrelationMarkerStatus: status,
-    }));
+    const event = parseShopifyRecoveryEvent(
+      checkoutUpdatedV3Event({
+        checkoutToken: "checkout_1",
+        cartCorrelationMarkerStatus: status,
+      }),
+    );
 
     if (event.schemaVersion !== SHOPIFY_COMMERCE_EVENT_SCHEMA_VERSION_V3) {
       assert.fail("expected a v3 checkout.updated event");
@@ -193,17 +226,35 @@ test("v3 checkout.updated transports every non-present marker status without a m
 
 test("v3 checkout.updated rejects malformed markers and statuses before publication", () => {
   for (const payload of [
-    { checkoutToken: "checkout_1", cartCorrelationMarker: `m2_${"A".repeat(43)}` },
-    { checkoutToken: "checkout_1", cartCorrelationMarker: `m1_${"A".repeat(42)}` },
-    { checkoutToken: "checkout_1", cartCorrelationMarker: `m1_${"A".repeat(44)}` },
-    { checkoutToken: "checkout_1", cartCorrelationMarker: `m1_${"A".repeat(42)}!` },
+    {
+      checkoutToken: "checkout_1",
+      cartCorrelationMarker: `m2_${"A".repeat(43)}`,
+    },
+    {
+      checkoutToken: "checkout_1",
+      cartCorrelationMarker: `m1_${"A".repeat(42)}`,
+    },
+    {
+      checkoutToken: "checkout_1",
+      cartCorrelationMarker: `m1_${"A".repeat(44)}`,
+    },
+    {
+      checkoutToken: "checkout_1",
+      cartCorrelationMarker: `m1_${"A".repeat(42)}!`,
+    },
     { checkoutToken: "checkout_1", cartCorrelationMarker: "" },
     { checkoutToken: "checkout_1", cartCorrelationMarker: null },
     { checkoutToken: "checkout_1", cartCorrelationMarkerStatus: "present" },
-    { checkoutToken: "checkout_1", cartCorrelationMarkerStatus: "NOT_OBSERVED" },
+    {
+      checkoutToken: "checkout_1",
+      cartCorrelationMarkerStatus: "NOT_OBSERVED",
+    },
     { checkoutToken: "checkout_1", cartCorrelationMarkerStatus: null },
   ]) {
-    assert.equal(safeParseShopifyRecoveryEvent(checkoutUpdatedV3Event(payload)).success, false);
+    assert.equal(
+      safeParseShopifyRecoveryEvent(checkoutUpdatedV3Event(payload)).success,
+      false,
+    );
   }
 });
 
@@ -218,12 +269,15 @@ test("legacy v3 checkout.updated events without marker fields remain compatible"
 });
 
 test("v2 checkout.updated payload does not transport the marker fields", () => {
-  assert.equal(safeParseShopifyRecoveryEvent({
-    ...checkoutUpdatedV2Event(),
-    payload: {
-      checkoutToken: "checkout_1",
-      cartCorrelationMarker: VALID_CART_CORRELATION_MARKER,
-      cartCorrelationMarkerStatus: "PRESENT",
-    },
-  }).success, false);
+  assert.equal(
+    safeParseShopifyRecoveryEvent({
+      ...checkoutUpdatedV2Event(),
+      payload: {
+        checkoutToken: "checkout_1",
+        cartCorrelationMarker: VALID_CART_CORRELATION_MARKER,
+        cartCorrelationMarkerStatus: "PRESENT",
+      },
+    }).success,
+    false,
+  );
 });

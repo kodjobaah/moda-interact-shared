@@ -26,11 +26,15 @@ export const MerchantAiResponseDelayWriteV1Schema = z.strictObject({
   aiResponseDelayMinutes: AiResponseDelayMinutesSchema,
 });
 
-export type AiResponseDelayMinutes =
-  z.infer<typeof AiResponseDelayMinutesSchema>;
-export type AiResponseDelayRevision =
-  z.infer<typeof AiResponseDelayRevisionSchema>;
-export type MerchantAiResponseDelayReadV1 =
-  z.infer<typeof MerchantAiResponseDelayReadV1Schema>;
-export type MerchantAiResponseDelayWriteV1 =
-  z.infer<typeof MerchantAiResponseDelayWriteV1Schema>;
+export type AiResponseDelayMinutes = z.infer<
+  typeof AiResponseDelayMinutesSchema
+>;
+export type AiResponseDelayRevision = z.infer<
+  typeof AiResponseDelayRevisionSchema
+>;
+export type MerchantAiResponseDelayReadV1 = z.infer<
+  typeof MerchantAiResponseDelayReadV1Schema
+>;
+export type MerchantAiResponseDelayWriteV1 = z.infer<
+  typeof MerchantAiResponseDelayWriteV1Schema
+>;

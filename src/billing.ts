@@ -4,11 +4,13 @@ export const ARCH007_BILLING_CONTRACT_SCHEMA_VERSION = 1 as const;
 export const WHATSAPP_PROVIDER_STATUS_V2_SCHEMA_VERSION = 2 as const;
 export const WHATSAPP_PROVIDER_STATUS_SCHEMA_VERSION = 3 as const;
 export const BILLING_SUBSCRIPTION_RECONCILE_SCHEMA_VERSION = 1 as const;
-export const BILLING_SUBSCRIPTION_RECONCILE_QUEUE_NAME = "billing-subscription-reconcile";
+export const BILLING_SUBSCRIPTION_RECONCILE_QUEUE_NAME =
+  "billing-subscription-reconcile";
 export const BILLING_SUBSCRIPTION_RECONCILE_JOB_NAME = "reconcile-subscription";
 export const APP_PRICING_BILLING_PERIOD_DRAIN_WINDOW_MS = 300000 as const;
 
-const SHOPIFY_PROVIDER_CONTEXT_INVALID_PREFIX = "SHOPIFY_PROVIDER_CONTEXT_INVALID:";
+const SHOPIFY_PROVIDER_CONTEXT_INVALID_PREFIX =
+  "SHOPIFY_PROVIDER_CONTEXT_INVALID:";
 
 export type ShopifyProviderContextIdentityInput = Readonly<{
   providerSubscriptionId: string | null;
@@ -37,11 +39,15 @@ function normalizeShopifyProviderContextDate(
   name: string,
   value: Date | string | null,
 ): Date {
-  if (value === null || (typeof value !== "string" && !(value instanceof Date))) {
+  if (
+    value === null ||
+    (typeof value !== "string" && !(value instanceof Date))
+  ) {
     return invalidShopifyProviderContext(`${name} must be a valid date`);
   }
 
-  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  const date =
+    value instanceof Date ? new Date(value.getTime()) : new Date(value);
   if (Number.isNaN(date.getTime())) {
     return invalidShopifyProviderContext(`${name} must be a valid date`);
   }
@@ -51,19 +57,33 @@ function normalizeShopifyProviderContextDate(
 export function deriveShopifyProviderContextIdentity(
   input: ShopifyProviderContextIdentityInput,
 ): string {
-  const providerSubscriptionId = typeof input.providerSubscriptionId === "string"
-    ? input.providerSubscriptionId.trim()
-    : "";
+  const providerSubscriptionId =
+    typeof input.providerSubscriptionId === "string"
+      ? input.providerSubscriptionId.trim()
+      : "";
   if (providerSubscriptionId) return providerSubscriptionId;
 
-  if (typeof input.planHandle !== "string" || input.planHandle.trim().length === 0) {
-    return invalidShopifyProviderContext("planHandle must be a non-empty string");
+  if (
+    typeof input.planHandle !== "string" ||
+    input.planHandle.trim().length === 0
+  ) {
+    return invalidShopifyProviderContext(
+      "planHandle must be a non-empty string",
+    );
   }
 
-  const start = normalizeShopifyProviderContextDate("currentPeriodStart", input.currentPeriodStart);
-  const end = normalizeShopifyProviderContextDate("currentPeriodEnd", input.currentPeriodEnd);
+  const start = normalizeShopifyProviderContextDate(
+    "currentPeriodStart",
+    input.currentPeriodStart,
+  );
+  const end = normalizeShopifyProviderContextDate(
+    "currentPeriodEnd",
+    input.currentPeriodEnd,
+  );
   if (start >= end) {
-    return invalidShopifyProviderContext("currentPeriodStart must be before currentPeriodEnd");
+    return invalidShopifyProviderContext(
+      "currentPeriodStart must be before currentPeriodEnd",
+    );
   }
 
   return `app-pricing:v1:${encodeURIComponent(input.planHandle.trim())}:${start.toISOString()}:${end.toISOString()}`;
@@ -77,12 +97,13 @@ export function isSameShopifyPurchaseProviderContext(
     [purchase.providerContextIdentity, current.providerContextIdentity],
     [purchase.shopifyPlanHandleSnapshot, current.shopifyPlanHandle],
     [purchase.billingPeriodId, current.billingPeriodId],
-  ].every(([purchaseValue, currentValue]) =>
-    typeof purchaseValue === "string"
-      && typeof currentValue === "string"
-      && purchaseValue.trim().length > 0
-      && currentValue.trim().length > 0
-      && purchaseValue.trim() === currentValue.trim(),
+  ].every(
+    ([purchaseValue, currentValue]) =>
+      typeof purchaseValue === "string" &&
+      typeof currentValue === "string" &&
+      purchaseValue.trim().length > 0 &&
+      currentValue.trim().length > 0 &&
+      purchaseValue.trim() === currentValue.trim(),
   );
 }
 
@@ -123,8 +144,12 @@ const BILLING_SYSTEM_MESSAGE_CODE_VALUES = [
   BILLING_SYSTEM_MESSAGE_CODES.REFUND_REJECTED,
 ] as const;
 
-export const BillingSystemMessageCodeSchema = z.enum(BILLING_SYSTEM_MESSAGE_CODE_VALUES);
-export type BillingSystemMessageCode = z.infer<typeof BillingSystemMessageCodeSchema>;
+export const BillingSystemMessageCodeSchema = z.enum(
+  BILLING_SYSTEM_MESSAGE_CODE_VALUES,
+);
+export type BillingSystemMessageCode = z.infer<
+  typeof BillingSystemMessageCodeSchema
+>;
 
 export type PurchasedRecoveryCreditCounterSnapshot = Readonly<{
   grantedQuantity: number;
@@ -143,10 +168,10 @@ export function availablePurchasedRecoveryCredits(
   }
 
   return Math.max(
-    counter.grantedQuantity
-      - counter.committedQuantity
-      - counter.reservedQuantity
-      - counter.refundingQuantity,
+    counter.grantedQuantity -
+      counter.committedQuantity -
+      counter.reservedQuantity -
+      counter.refundingQuantity,
     0,
   );
 }
@@ -158,7 +183,9 @@ export const WHATSAPP_PROVIDER_STATUSES = [
   "FAILED",
 ] as const;
 export const WhatsAppProviderStatusSchema = z.enum(WHATSAPP_PROVIDER_STATUSES);
-export type WhatsAppProviderStatus = z.infer<typeof WhatsAppProviderStatusSchema>;
+export type WhatsAppProviderStatus = z.infer<
+  typeof WhatsAppProviderStatusSchema
+>;
 
 const MAX_ID_LENGTH = 128;
 const MAX_SHORT_TEXT_LENGTH = 128;
@@ -193,7 +220,10 @@ export const WhatsAppProviderPricingMetadataSchema = z
     model: z.string().trim().min(1).max(MAX_SHORT_TEXT_LENGTH).optional(),
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, "pricing metadata must not be empty");
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "pricing metadata must not be empty",
+  );
 
 export type WhatsAppProviderPricingMetadata = z.infer<
   typeof WhatsAppProviderPricingMetadataSchema
@@ -225,7 +255,9 @@ export const NormalizedWhatsAppStatusV2Schema = z
   })
   .strict();
 
-export type NormalizedWhatsAppStatusV2 = z.infer<typeof NormalizedWhatsAppStatusV2Schema>;
+export type NormalizedWhatsAppStatusV2 = z.infer<
+  typeof NormalizedWhatsAppStatusV2Schema
+>;
 
 export const NormalizedWhatsAppStatusV3Schema = z
   .object({
@@ -239,16 +271,22 @@ export const NormalizedWhatsAppStatusV3Schema = z
     path: ["failure"],
   });
 
-export type NormalizedWhatsAppStatusV3 = z.infer<typeof NormalizedWhatsAppStatusV3Schema>;
+export type NormalizedWhatsAppStatusV3 = z.infer<
+  typeof NormalizedWhatsAppStatusV3Schema
+>;
 
 export const NormalizedWhatsAppStatusSchema = z.union([
   NormalizedWhatsAppStatusV2Schema,
   NormalizedWhatsAppStatusV3Schema,
 ]);
 
-export type NormalizedWhatsAppStatus = z.infer<typeof NormalizedWhatsAppStatusSchema>;
+export type NormalizedWhatsAppStatus = z.infer<
+  typeof NormalizedWhatsAppStatusSchema
+>;
 
-export function parseNormalizedWhatsAppStatus(input: unknown): NormalizedWhatsAppStatus {
+export function parseNormalizedWhatsAppStatus(
+  input: unknown,
+): NormalizedWhatsAppStatus {
   return NormalizedWhatsAppStatusSchema.parse(input);
 }
 
@@ -277,13 +315,19 @@ export function createBillingSubscriptionReconcileJobId(
 ): string {
   assertKeyPart("subscriptionId", subscriptionId);
   if (subscriptionId.trim().length > MAX_ID_LENGTH) {
-    throw new Error(`subscriptionId must be at most ${MAX_ID_LENGTH} characters`);
+    throw new Error(
+      `subscriptionId must be at most ${MAX_ID_LENGTH} characters`,
+    );
   }
   z.iso.datetime({ offset: true }).parse(expectedNextReconcileAt);
   return `billing-subscription-reconcile-${fnv1a64(`${subscriptionId.trim()}\u0000${expectedNextReconcileAt}`)}`;
 }
 
-function boundedKey(prefix: string, parts: string[], maxLength: number): string {
+function boundedKey(
+  prefix: string,
+  parts: string[],
+  maxLength: number,
+): string {
   const canonical = parts.map((part) => part.trim()).join(":");
   const readable = `${prefix}:${canonical}`;
   if (readable.length <= maxLength) return readable;
@@ -302,10 +346,17 @@ export function createMerchantBillingSystemSourceKey(
   if (!Number.isInteger(version) || version < 1) {
     throw new Error("version must be a positive integer");
   }
-  return boundedKey("billing-system", [shopId, code, eventIdentity, String(version)], 255);
+  return boundedKey(
+    "billing-system",
+    [shopId, code, eventIdentity, String(version)],
+    255,
+  );
 }
 
-export function createRecoveryIdempotencyKey(shopId: string, recoveryId: string): string {
+export function createRecoveryIdempotencyKey(
+  shopId: string,
+  recoveryId: string,
+): string {
   assertKeyPart("shopId", shopId);
   assertKeyPart("recoveryId", recoveryId);
   return boundedKey("recovery", [shopId, recoveryId], 255);

@@ -3,31 +3,21 @@
     "type": "object",
     "properties": {
       "product": {
-        "type": [
-          "object",
-          "null"
-        ],
+        "type": ["object", "null"],
         "properties": {
           "description": {
             "type": "object",
             "properties": {
               "status": {
                 "type": "string",
-                "enum": [
-                  "AVAILABLE",
-                  "NOT_PROVIDED",
-                  "PARTIAL"
-                ],
+                "enum": ["AVAILABLE", "NOT_PROVIDED", "PARTIAL"],
                 "maxLength": 12
               },
               "text": {
                 "type": "string"
               }
             },
-            "required": [
-              "status",
-              "text"
-            ],
+            "required": ["status", "text"],
             "additionalProperties": false
           },
           "attributes": {
@@ -35,11 +25,7 @@
             "properties": {
               "status": {
                 "type": "string",
-                "enum": [
-                  "AVAILABLE",
-                  "NOT_PROVIDED",
-                  "PARTIAL"
-                ],
+                "enum": ["AVAILABLE", "NOT_PROVIDED", "PARTIAL"],
                 "maxLength": 12
               },
               "items": {
@@ -61,18 +47,12 @@
                       }
                     }
                   },
-                  "required": [
-                    "name",
-                    "values"
-                  ],
+                  "required": ["name", "values"],
                   "additionalProperties": false
                 }
               }
             },
-            "required": [
-              "status",
-              "items"
-            ],
+            "required": ["status", "items"],
             "additionalProperties": false
           },
           "options": {
@@ -80,11 +60,7 @@
             "properties": {
               "status": {
                 "type": "string",
-                "enum": [
-                  "AVAILABLE",
-                  "NOT_PROVIDED",
-                  "PARTIAL"
-                ],
+                "enum": ["AVAILABLE", "NOT_PROVIDED", "PARTIAL"],
                 "maxLength": 12
               },
               "items": {
@@ -108,25 +84,15 @@
                       }
                     },
                     "usedForVariants": {
-                      "type": [
-                        "boolean",
-                        "null"
-                      ]
+                      "type": ["boolean", "null"]
                     }
                   },
-                  "required": [
-                    "name",
-                    "values",
-                    "usedForVariants"
-                  ],
+                  "required": ["name", "values", "usedForVariants"],
                   "additionalProperties": false
                 }
               }
             },
-            "required": [
-              "status",
-              "items"
-            ],
+            "required": ["status", "items"],
             "additionalProperties": false
           },
           "selectedOptions": {
@@ -146,10 +112,7 @@
                   "maxLength": 128
                 }
               },
-              "required": [
-                "name",
-                "value"
-              ],
+              "required": ["name", "value"],
               "additionalProperties": false
             }
           },
@@ -159,10 +122,7 @@
             "maxLength": 128
           },
           "variantId": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "minLength": 1,
             "maxLength": 128
           },
@@ -172,43 +132,25 @@
             "maxLength": 512
           },
           "url": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "uri"
           },
           "available": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": ["boolean", "null"]
           },
           "unitPrice": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$"
           },
           "currency": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "productType": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "maxLength": 512
           },
           "vendor": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "maxLength": 512
           },
           "categories": {
@@ -236,29 +178,17 @@
             }
           },
           "imageUrl": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "saleEvidence": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": ["object", "null"],
             "properties": {
               "regularPrice": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$"
               },
               "salePrice": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$"
               },
               "observedAt": {
@@ -267,11 +197,7 @@
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
               }
             },
-            "required": [
-              "regularPrice",
-              "salePrice",
-              "observedAt"
-            ],
+            "required": ["regularPrice", "salePrice", "observedAt"],
             "additionalProperties": false
           },
           "observedAt": {
@@ -295,9 +221,7 @@
         "additionalProperties": false
       }
     },
-    "required": [
-      "product"
-    ],
+    "required": ["product"],
     "additionalProperties": false
   },
   "products.search": {
@@ -314,21 +238,14 @@
               "properties": {
                 "status": {
                   "type": "string",
-                  "enum": [
-                    "AVAILABLE",
-                    "NOT_PROVIDED",
-                    "PARTIAL"
-                  ],
+                  "enum": ["AVAILABLE", "NOT_PROVIDED", "PARTIAL"],
                   "maxLength": 12
                 },
                 "text": {
                   "type": "string"
                 }
               },
-              "required": [
-                "status",
-                "text"
-              ],
+              "required": ["status", "text"],
               "additionalProperties": false
             },
             "attributes": {
@@ -336,11 +253,7 @@
               "properties": {
                 "status": {
                   "type": "string",
-                  "enum": [
-                    "AVAILABLE",
-                    "NOT_PROVIDED",
-                    "PARTIAL"
-                  ],
+                  "enum": ["AVAILABLE", "NOT_PROVIDED", "PARTIAL"],
                   "maxLength": 12
                 },
                 "items": {
@@ -362,18 +275,12 @@
                         }
                       }
                     },
-                    "required": [
-                      "name",
-                      "values"
-                    ],
+                    "required": ["name", "values"],
                     "additionalProperties": false
                   }
                 }
               },
-              "required": [
-                "status",
-                "items"
-              ],
+              "required": ["status", "items"],
               "additionalProperties": false
             },
             "options": {
@@ -381,11 +288,7 @@
               "properties": {
                 "status": {
                   "type": "string",
-                  "enum": [
-                    "AVAILABLE",
-                    "NOT_PROVIDED",
-                    "PARTIAL"
-                  ],
+                  "enum": ["AVAILABLE", "NOT_PROVIDED", "PARTIAL"],
                   "maxLength": 12
                 },
                 "items": {
@@ -409,25 +312,15 @@
                         }
                       },
                       "usedForVariants": {
-                        "type": [
-                          "boolean",
-                          "null"
-                        ]
+                        "type": ["boolean", "null"]
                       }
                     },
-                    "required": [
-                      "name",
-                      "values",
-                      "usedForVariants"
-                    ],
+                    "required": ["name", "values", "usedForVariants"],
                     "additionalProperties": false
                   }
                 }
               },
-              "required": [
-                "status",
-                "items"
-              ],
+              "required": ["status", "items"],
               "additionalProperties": false
             },
             "selectedOptions": {
@@ -447,10 +340,7 @@
                     "maxLength": 128
                   }
                 },
-                "required": [
-                  "name",
-                  "value"
-                ],
+                "required": ["name", "value"],
                 "additionalProperties": false
               }
             },
@@ -460,10 +350,7 @@
               "maxLength": 128
             },
             "variantId": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "minLength": 1,
               "maxLength": 128
             },
@@ -473,43 +360,25 @@
               "maxLength": 512
             },
             "url": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "format": "uri"
             },
             "available": {
-              "type": [
-                "boolean",
-                "null"
-              ]
+              "type": ["boolean", "null"]
             },
             "unitPrice": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$"
             },
             "currency": {
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": ["string", "null"]
             },
             "productType": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "maxLength": 512
             },
             "vendor": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "maxLength": 512
             },
             "categories": {
@@ -537,29 +406,17 @@
               }
             },
             "imageUrl": {
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": ["string", "null"]
             },
             "saleEvidence": {
-              "type": [
-                "object",
-                "null"
-              ],
+              "type": ["object", "null"],
               "properties": {
                 "regularPrice": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
+                  "type": ["string", "null"],
                   "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$"
                 },
                 "salePrice": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
+                  "type": ["string", "null"],
                   "pattern": "^[0-9]{1,18}(\\.[0-9]{1,6})?$"
                 },
                 "observedAt": {
@@ -568,11 +425,7 @@
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
                 }
               },
-              "required": [
-                "regularPrice",
-                "salePrice",
-                "observedAt"
-              ],
+              "required": ["regularPrice", "salePrice", "observedAt"],
               "additionalProperties": false
             },
             "observedAt": {
@@ -597,21 +450,14 @@
         }
       },
       "cursor": {
-        "type": [
-          "string",
-          "null"
-        ],
+        "type": ["string", "null"],
         "maxLength": 2048
       },
       "truncated": {
         "type": "boolean"
       }
     },
-    "required": [
-      "products",
-      "cursor",
-      "truncated"
-    ],
+    "required": ["products", "cursor", "truncated"],
     "additionalProperties": false
   }
 }

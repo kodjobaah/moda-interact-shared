@@ -18,7 +18,10 @@ export class OpenRouterModelClient implements CommerceModelInvoker {
     this.invoker = createOpenRouterInvoker(options);
   }
 
-  invoke(request: Parameters<CommerceModelInvoker["invoke"]>[0], signal: AbortSignal) {
+  invoke(
+    request: Parameters<CommerceModelInvoker["invoke"]>[0],
+    signal: AbortSignal,
+  ) {
     return this.invoker.invoke(request, signal);
   }
 }

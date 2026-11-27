@@ -1,4 +1,7 @@
-import { createOperationalIncidentKey, parseOperationalIncidentOccurrenceV1 } from "./index.js";
+import {
+  createOperationalIncidentKey,
+  parseOperationalIncidentOccurrenceV1,
+} from "./index.js";
 import type { OperationalIncidentOccurrenceV1 } from "./index.js";
 
 /** Durable outcome of one occurrence; duplicate deliveries have no side effects. */
@@ -29,8 +32,14 @@ export type IncidentSnapshot = {
  * participate in the SAME database transaction and roll back together.
  */
 export interface IncidentTransaction {
-  loadOrCreate(input: { incidentKey: string; occurrence: OperationalIncidentOccurrenceV1 }): Promise<IncidentSnapshot & { newlyCreated: boolean }>;
-  insertOccurrenceIfNew(input: { incidentKey: string; occurrence: OperationalIncidentOccurrenceV1 }): Promise<boolean>;
+  loadOrCreate(input: {
+    incidentKey: string;
+    occurrence: OperationalIncidentOccurrenceV1;
+  }): Promise<IncidentSnapshot & { newlyCreated: boolean }>;
+  insertOccurrenceIfNew(input: {
+    incidentKey: string;
+    occurrence: OperationalIncidentOccurrenceV1;
+  }): Promise<boolean>;
   recordOccurrence(input: {
     incidentKey: string;
     occurrence: OperationalIncidentOccurrenceV1;
@@ -38,10 +47,16 @@ export interface IncidentTransaction {
     newlyCreated: boolean;
   }): Promise<IncidentSnapshot>;
   /** Optional, safe internal support projection; at most one per incident key. */
-  notifySupportOnce?(input: { incidentKey: string; occurrence: OperationalIncidentOccurrenceV1 }): Promise<void>;
+  notifySupportOnce?(input: {
+    incidentKey: string;
+    occurrence: OperationalIncidentOccurrenceV1;
+  }): Promise<void>;
 }
 export interface IncidentPersistence {
-  transactionForKey<T>(key: string, fn: (tx: IncidentTransaction) => Promise<T>): Promise<T>;
+  transactionForKey<T>(
+    key: string,
+    fn: (tx: IncidentTransaction) => Promise<T>,
+  ): Promise<T>;
 }
 export interface IncidentReporterLogger {
   error(event: string, fields: Record<string, unknown>): void;
@@ -64,30 +79,57 @@ export function createOperationalIncidentReporter(options: {
         return null;
       }
       const incidentKey = createOperationalIncidentKey({
-        sourceService: occurrence.sourceService, environment: occurrence.environment,
-        category: occurrence.category, reasonCode: occurrence.reasonCode,
-        resourceKey: occurrence.resourceKey, shopId: occurrence.shopId,
+        sourceService: occurrence.sourceService,
+        environment: occurrence.environment,
+        category: occurrence.category,
+        reasonCode: occurrence.reasonCode,
+        resourceKey: occurrence.resourceKey,
+        shopId: occurrence.shopId,
       });
       try {
-        return await options.persistence.transactionForKey(incidentKey, async (tx) => {
-          const current = await tx.loadOrCreate({ incidentKey, occurrence });
-          const recorded = await tx.insertOccurrenceIfNew({ incidentKey, occurrence });
-          if (!recorded) {
-            return { incidentKey, recorded: false, occurrenceCount: current.occurrenceCount,
-              status: current.status };
-          }
-          const updated = await tx.recordOccurrence({ incidentKey, occurrence,
-            reopen: current.status === "RESOLVED", newlyCreated: current.newlyCreated });
-          if (options.notifySupport && occurrence.shopId !== null && tx.notifySupportOnce) {
-            await tx.notifySupportOnce({ incidentKey, occurrence });
-          }
-          return { incidentKey, recorded: true, occurrenceCount: updated.occurrenceCount,
-            status: "OPEN" as const };
-        });
+        return await options.persistence.transactionForKey(
+          incidentKey,
+          async (tx) => {
+            const current = await tx.loadOrCreate({ incidentKey, occurrence });
+            const recorded = await tx.insertOccurrenceIfNew({
+              incidentKey,
+              occurrence,
+            });
+            if (!recorded) {
+              return {
+                incidentKey,
+                recorded: false,
+                occurrenceCount: current.occurrenceCount,
+                status: current.status,
+              };
+            }
+            const updated = await tx.recordOccurrence({
+              incidentKey,
+              occurrence,
+              reopen: current.status === "RESOLVED",
+              newlyCreated: current.newlyCreated,
+            });
+            if (
+              options.notifySupport &&
+              occurrence.shopId !== null &&
+              tx.notifySupportOnce
+            ) {
+              await tx.notifySupportOnce({ incidentKey, occurrence });
+            }
+            return {
+              incidentKey,
+              recorded: true,
+              occurrenceCount: updated.occurrenceCount,
+              status: "OPEN" as const,
+            };
+          },
+        );
       } catch {
         options.logger.error("operational_incident.report_failed", {
-          incidentKey, sourceService: occurrence.sourceService,
-          environment: occurrence.environment, occurrenceId: occurrence.occurrenceId,
+          incidentKey,
+          sourceService: occurrence.sourceService,
+          environment: occurrence.environment,
+          occurrenceId: occurrence.occurrenceId,
         });
         return null;
       }

@@ -36,7 +36,9 @@ test("Prisma and BullMQ adapters emit joined traces and bounded metrics", async 
     });
   });
 
-  await new Promise<void>((resolve) => receiver.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) =>
+    receiver.listen(0, "127.0.0.1", resolve),
+  );
   const address = receiver.address();
   assert.ok(address && typeof address === "object");
   const fixtureDirectory = fileURLToPath(
@@ -66,7 +68,7 @@ test("Prisma and BullMQ adapters emit joined traces and bounded metrics", async 
   );
 
   await new Promise<void>((resolve, reject) => {
-    receiver.close((error) => error ? reject(error) : resolve());
+    receiver.close((error) => (error ? reject(error) : resolve()));
   });
 
   assert.equal(result.code, 0, result.stderr);
@@ -81,7 +83,9 @@ test("Prisma and BullMQ adapters emit joined traces and bounded metrics", async 
   const traceIds = [...tracePayload.matchAll(/"traceId":"([0-9a-f]{32})"/g)]
     .filter((match) => {
       const nearby = tracePayload.slice(match.index, match.index + 500);
-      return /bullmq\.producer\.root|add adapters\.queue|process adapters\.queue/.test(nearby);
+      return /bullmq\.producer\.root|add adapters\.queue|process adapters\.queue/.test(
+        nearby,
+      );
     })
     .map((match) => match[1]);
   assert.equal(new Set(traceIds).size, 1, "BullMQ spans must share one trace");
@@ -92,7 +96,10 @@ test("Prisma and BullMQ adapters emit joined traces and bounded metrics", async 
   assert.match(metricPayload, /bullmq\.job\.name/);
   assert.match(metricPayload, /bullmq\.job\.state/);
   assert.doesNotMatch(metricPayload, /bullmq\.job\.id/);
-  assert.doesNotMatch(metricPayload, /shopId|checkoutId|conversationId|messageId/);
+  assert.doesNotMatch(
+    metricPayload,
+    /shopId|checkoutId|conversationId|messageId/,
+  );
 });
 
 function payloadFor(requests: ReceivedRequest[], path: string): string {

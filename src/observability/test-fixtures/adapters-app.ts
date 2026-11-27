@@ -30,9 +30,9 @@ const telemetry = createBullMQTelemetry({
 assert.ok(telemetry.meter);
 
 let propagatedMetadata = "";
-await trace.getTracer("adapter-smoke").startActiveSpan(
-  "bullmq.producer.root",
-  async (rootSpan) => {
+await trace
+  .getTracer("adapter-smoke")
+  .startActiveSpan("bullmq.producer.root", async (rootSpan) => {
     const producerSpan = telemetry.tracer.startSpan(
       "add adapters.queue",
       { kind: 3 },
@@ -42,8 +42,7 @@ await trace.getTracer("adapter-smoke").startActiveSpan(
     propagatedMetadata = telemetry.contextManager.getMetadata(producerContext);
     producerSpan.end();
     rootSpan.end();
-  },
-);
+  });
 
 const consumerContext = telemetry.contextManager.fromMetadata(
   ROOT_CONTEXT as Context,

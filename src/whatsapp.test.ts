@@ -79,21 +79,43 @@ test("parses unsupported provider types explicitly", () => {
     ...base,
     content: { type: "unsupported", providerType: " image " },
   });
-  assert.deepEqual(message.content, { type: "unsupported", providerType: "image" });
+  assert.deepEqual(message.content, {
+    type: "unsupported",
+    providerType: "image",
+  });
 });
 
 test("rejects invalid identifiers, dates, text, and schema versions", () => {
   const invalidInputs = [
-    { ...base, providerMessageId: "   ", content: { type: "text", text: "ok" } },
-    { ...base, providerAccountId: "x".repeat(257), content: { type: "text", text: "ok" } },
-    { ...base, customerPhone: "x".repeat(65), content: { type: "text", text: "ok" } },
-    { ...base, occurredAt: "2026-09-16T12:00:00.000", content: { type: "text", text: "ok" } },
+    {
+      ...base,
+      providerMessageId: "   ",
+      content: { type: "text", text: "ok" },
+    },
+    {
+      ...base,
+      providerAccountId: "x".repeat(257),
+      content: { type: "text", text: "ok" },
+    },
+    {
+      ...base,
+      customerPhone: "x".repeat(65),
+      content: { type: "text", text: "ok" },
+    },
+    {
+      ...base,
+      occurredAt: "2026-09-16T12:00:00.000",
+      content: { type: "text", text: "ok" },
+    },
     { ...base, content: { type: "text", text: "   " } },
     { ...base, content: { type: "text", text: "x".repeat(4097) } },
     { ...base, schemaVersion: 2, content: { type: "text", text: "ok" } },
   ];
   for (const input of invalidInputs) {
-    assert.equal(safeParseNormalizedWhatsAppInboundMessage(input).success, false);
+    assert.equal(
+      safeParseNormalizedWhatsAppInboundMessage(input).success,
+      false,
+    );
   }
 });
 
@@ -109,7 +131,10 @@ test("rejects tenant, business, raw payload, and nested unknown fields", () => {
     { ...valid, rawPayload: {} },
     { ...valid, content: { type: "text", text: "hello", unknown: true } },
   ]) {
-    assert.equal(safeParseNormalizedWhatsAppInboundMessage(input).success, false);
+    assert.equal(
+      safeParseNormalizedWhatsAppInboundMessage(input).success,
+      false,
+    );
   }
 });
 
@@ -120,6 +145,9 @@ test("supports discriminated-union narrowing for every content type", () => {
     return content.providerType;
   };
 
-  const content: WhatsAppInboundContent = { type: "unsupported", providerType: "sticker" };
+  const content: WhatsAppInboundContent = {
+    type: "unsupported",
+    providerType: "sticker",
+  };
   assert.equal(labelForContent(content), "sticker");
 });

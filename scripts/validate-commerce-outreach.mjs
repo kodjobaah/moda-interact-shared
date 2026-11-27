@@ -1,34 +1,103 @@
-import assert from 'node:assert/strict';
-import {mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join,resolve} from 'node:path';
-import {execFileSync} from 'node:child_process';
-const root=process.cwd(),temp=mkdtempSync(join(tmpdir(),'moda-outreach-pack-'));
-try{
- const suppliedTarball=process.argv[2];
- let tarball;
- if(suppliedTarball){
-  tarball=resolve(suppliedTarball);
- }else{
-  const packed=JSON.parse(execFileSync('npm',['pack','--ignore-scripts','--json','--pack-destination',temp],{cwd:root,encoding:'utf8'}))[0];
-  tarball=join(temp,packed.filename);
- }
- const files=new Set(execFileSync('tar',['-tzf',tarball],{encoding:'utf8'}).trim().split('\n').map(path=>path.replace(/^package\//,'')));
- const manifest=JSON.parse(execFileSync('tar',['-xOf',tarball,'package/package.json'],{encoding:'utf8'}));
- assert.equal(manifest.name,'@modainteract/moda-interact-shared');
- for(const target of Object.values(manifest.exports).flatMap(value=>typeof value==='string'?[value]:Object.values(value))){
-  assert.ok(files.has(target.replace(/^\.\//,'')),`Missing packed public export: ${target}`);
- }
- for(const file of ['dist/commerce/outreach/index.js','dist/commerce/outreach/index.d.ts'])assert.ok(files.has(file));
- writeFileSync(join(temp,'package.json'),JSON.stringify({private:true,type:'module'}));
- execFileSync('npm',['install','--ignore-scripts','--no-audit','--no-fund','--package-lock=false',tarball],{cwd:temp,stdio:'pipe'});
- console.log(`Validating installed ${manifest.name}@${manifest.version} from ${suppliedTarball?'supplied immutable tarball':'local pack'}; all public export targets present`);
- const packageRoot=join(temp,'node_modules/@modainteract/moda-interact-shared');
- const declarations=readFileSync(join(packageRoot,'dist/commerce/outreach/index.d.ts'),'utf8');
- assert.ok(!/moda-interact-background|moda-interact-commerce|@prisma\/client/.test(declarations));
- writeFileSync(join(temp,'types.mts'),`import {StudioOutreachTemplateSchema,StudioInitialOutreachRenderInputSchema,StudioInitialOutreachRenderResultSchema,ComponentSchema,FrozenBindingsSchema,renderStudioInitialOutreachPreview,selectSendableOutreachOffer,purposeFor,PreparedOutreachBrandSchema,PreparedOutreachBrandMediaSchema,PreparedOutreachBrandMediaItemSchema,InitialOutreachEvaluationInputSchema,InitialOutreachEvaluationResultSchema,InitialOutreachRenderInputSchema,InitialOutreachRenderResultSchema,evaluateInitialOutreach,evaluateInitialOutreachPreview,renderInitialOutreachPreview,fingerprintInitialOutreachBasket,type StudioOutreachTemplate,type StudioInitialOutreachRenderInput,type StudioInitialOutreachRenderResult,type SendableOutreachOffer,type PreparedOutreachBrand,type PreparedOutreachBrandMedia,type PreparedOutreachBrandMediaItem,type InitialOutreachEvaluationInput,type InitialOutreachEvaluationResult,type InitialOutreachRenderInput,type InitialOutreachRenderResult,type InitialOutreachPorts,type InitialOutreachToolCall} from '@modainteract/moda-interact-shared/commerce/outreach';\nimport {CommerceCurrentCustomerMessagesSchema,prepareCurrentCustomerMessages,type CommerceCurrentCustomerMessages,CommerceProductStockSchema,normalizeCommerceStockQuantity,recordCommerceProductPresentation,readCommerceRecommendationSelection,isCommerceShippingObservationForSelection,hasCommerceAcceptedProductSelection,finalResponseToolSchema,EMPTY_RESPONSE_CONTRACT,type CommerceRecommendationSelection,type CommerceProductStock,type CommerceConversationProductContext} from '@modainteract/moda-interact-shared/commerce';\nimport {ConversationBrandImageOriginSchema,ConversationPreparedBrandImageSchema,ConversationMediaDeliveryPlanSchema,buildConversationBrandImageDeliveryPlan,digestConversationMediaDeliveryPlan,type ConversationBrandImageOrigin,type ConversationMediaDeliveryPlan,CommerceProductFactSchema,type CommerceProductFact,type RenderRecommendationProduct} from '@modainteract/moda-interact-shared/commerce/presentation';\nconst currentMessages:CommerceCurrentCustomerMessages=prepareCurrentCustomerMessages([{role:"user",content:"new subject"}]);\nCommerceCurrentCustomerMessagesSchema.parse(currentMessages);\n// @ts-expect-error current customer rows cannot impersonate system\nconst badCurrent:CommerceCurrentCustomerMessages=[{role:"system",content:"bad"}];\nconst brandOrigin:ConversationBrandImageOrigin={kind:"SHOP_BRAND",shopId:"shop-1",shopDomain:"shop.example",role:"LOGO",sourceGeneration:1,sourceFingerprint:"sha256:"+"a".repeat(64)};\nconst brandSchemas=[ConversationBrandImageOriginSchema,ConversationPreparedBrandImageSchema,ConversationMediaDeliveryPlanSchema,buildConversationBrandImageDeliveryPlan,digestConversationMediaDeliveryPlan];\nconst textPlan:ConversationMediaDeliveryPlan={schemaVersion:1,kind:"TEXT",body:"Full text"};\nconst catalogue:RenderRecommendationProduct={title:'Catalogue',url:null,scope:'PRODUCT_ONLY',quantity:1,currentPrice:null,currency:null};\n// @ts-expect-error actionable scopes require a URL\nconst mutation:RenderRecommendationProduct={...catalogue,scope:'ADD_TO_BASKET'};\nconst parsedSelection:CommerceRecommendationSelection|null=readCommerceRecommendationSelection({});\nconst selectionHelpers=[isCommerceShippingObservationForSelection,hasCommerceAcceptedProductSelection];\nconst reasonTypes:readonly string[]=finalResponseToolSchema(EMPTY_RESPONSE_CONTRACT).properties.referralReason.type;\nconst stock:CommerceProductStock={status:'KNOWN',quantity:0,scope:'VARIANT'};const schemas=[StudioOutreachTemplateSchema,StudioInitialOutreachRenderInputSchema,StudioInitialOutreachRenderResultSchema,ComponentSchema,FrozenBindingsSchema,renderStudioInitialOutreachPreview,selectSendableOutreachOffer,purposeFor,PreparedOutreachBrandSchema,PreparedOutreachBrandMediaSchema,PreparedOutreachBrandMediaItemSchema,InitialOutreachEvaluationInputSchema,InitialOutreachEvaluationResultSchema,InitialOutreachRenderInputSchema,InitialOutreachRenderResultSchema]; const evaluator: typeof evaluateInitialOutreach=evaluateInitialOutreachPreview;`);
- execFileSync(resolve(root,'node_modules/.bin/tsc'),['--noEmit','--skipLibCheck','--strictNullChecks','--module','NodeNext','--moduleResolution','NodeNext','--target','ES2022',join(temp,'types.mts')],{cwd:temp,stdio:'pipe'});
- const smoke=`
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+const root = process.cwd(),
+  temp = mkdtempSync(join(tmpdir(), "moda-outreach-pack-"));
+try {
+  const suppliedTarball = process.argv[2];
+  let tarball;
+  if (suppliedTarball) {
+    tarball = resolve(suppliedTarball);
+  } else {
+    const packed = JSON.parse(
+      execFileSync(
+        "npm",
+        ["pack", "--ignore-scripts", "--json", "--pack-destination", temp],
+        { cwd: root, encoding: "utf8" },
+      ),
+    )[0];
+    tarball = join(temp, packed.filename);
+  }
+  const files = new Set(
+    execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" })
+      .trim()
+      .split("\n")
+      .map((path) => path.replace(/^package\//, "")),
+  );
+  const manifest = JSON.parse(
+    execFileSync("tar", ["-xOf", tarball, "package/package.json"], {
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(manifest.name, "@modainteract/moda-interact-shared");
+  for (const target of Object.values(manifest.exports).flatMap((value) =>
+    typeof value === "string" ? [value] : Object.values(value),
+  )) {
+    assert.ok(
+      files.has(target.replace(/^\.\//, "")),
+      `Missing packed public export: ${target}`,
+    );
+  }
+  for (const file of [
+    "dist/commerce/outreach/index.js",
+    "dist/commerce/outreach/index.d.ts",
+  ])
+    assert.ok(files.has(file));
+  writeFileSync(
+    join(temp, "package.json"),
+    JSON.stringify({ private: true, type: "module" }),
+  );
+  execFileSync(
+    "npm",
+    [
+      "install",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+      "--package-lock=false",
+      tarball,
+    ],
+    { cwd: temp, stdio: "pipe" },
+  );
+  console.log(
+    `Validating installed ${manifest.name}@${manifest.version} from ${suppliedTarball ? "supplied immutable tarball" : "local pack"}; all public export targets present`,
+  );
+  const packageRoot = join(
+    temp,
+    "node_modules/@modainteract/moda-interact-shared",
+  );
+  const declarations = readFileSync(
+    join(packageRoot, "dist/commerce/outreach/index.d.ts"),
+    "utf8",
+  );
+  assert.ok(
+    !/moda-interact-background|moda-interact-commerce|@prisma\/client/.test(
+      declarations,
+    ),
+  );
+  writeFileSync(
+    join(temp, "types.mts"),
+    `import {StudioOutreachTemplateSchema,StudioInitialOutreachRenderInputSchema,StudioInitialOutreachRenderResultSchema,ComponentSchema,FrozenBindingsSchema,renderStudioInitialOutreachPreview,selectSendableOutreachOffer,purposeFor,PreparedOutreachBrandSchema,PreparedOutreachBrandMediaSchema,PreparedOutreachBrandMediaItemSchema,InitialOutreachEvaluationInputSchema,InitialOutreachEvaluationResultSchema,InitialOutreachRenderInputSchema,InitialOutreachRenderResultSchema,evaluateInitialOutreach,evaluateInitialOutreachPreview,renderInitialOutreachPreview,fingerprintInitialOutreachBasket,type StudioOutreachTemplate,type StudioInitialOutreachRenderInput,type StudioInitialOutreachRenderResult,type SendableOutreachOffer,type PreparedOutreachBrand,type PreparedOutreachBrandMedia,type PreparedOutreachBrandMediaItem,type InitialOutreachEvaluationInput,type InitialOutreachEvaluationResult,type InitialOutreachRenderInput,type InitialOutreachRenderResult,type InitialOutreachPorts,type InitialOutreachToolCall} from '@modainteract/moda-interact-shared/commerce/outreach';\nimport {CommerceCurrentCustomerMessagesSchema,prepareCurrentCustomerMessages,type CommerceCurrentCustomerMessages,CommerceProductStockSchema,normalizeCommerceStockQuantity,recordCommerceProductPresentation,readCommerceRecommendationSelection,isCommerceShippingObservationForSelection,hasCommerceAcceptedProductSelection,finalResponseToolSchema,EMPTY_RESPONSE_CONTRACT,type CommerceRecommendationSelection,type CommerceProductStock,type CommerceConversationProductContext} from '@modainteract/moda-interact-shared/commerce';\nimport {ConversationBrandImageOriginSchema,ConversationPreparedBrandImageSchema,ConversationMediaDeliveryPlanSchema,buildConversationBrandImageDeliveryPlan,digestConversationMediaDeliveryPlan,type ConversationBrandImageOrigin,type ConversationMediaDeliveryPlan,CommerceProductFactSchema,type CommerceProductFact,type RenderRecommendationProduct} from '@modainteract/moda-interact-shared/commerce/presentation';\nconst currentMessages:CommerceCurrentCustomerMessages=prepareCurrentCustomerMessages([{role:"user",content:"new subject"}]);\nCommerceCurrentCustomerMessagesSchema.parse(currentMessages);\n// @ts-expect-error current customer rows cannot impersonate system\nconst badCurrent:CommerceCurrentCustomerMessages=[{role:"system",content:"bad"}];\nconst brandOrigin:ConversationBrandImageOrigin={kind:"SHOP_BRAND",shopId:"shop-1",shopDomain:"shop.example",role:"LOGO",sourceGeneration:1,sourceFingerprint:"sha256:"+"a".repeat(64)};\nconst brandSchemas=[ConversationBrandImageOriginSchema,ConversationPreparedBrandImageSchema,ConversationMediaDeliveryPlanSchema,buildConversationBrandImageDeliveryPlan,digestConversationMediaDeliveryPlan];\nconst textPlan:ConversationMediaDeliveryPlan={schemaVersion:1,kind:"TEXT",body:"Full text"};\nconst catalogue:RenderRecommendationProduct={title:'Catalogue',url:null,scope:'PRODUCT_ONLY',quantity:1,currentPrice:null,currency:null};\n// @ts-expect-error actionable scopes require a URL\nconst mutation:RenderRecommendationProduct={...catalogue,scope:'ADD_TO_BASKET'};\nconst parsedSelection:CommerceRecommendationSelection|null=readCommerceRecommendationSelection({});\nconst selectionHelpers=[isCommerceShippingObservationForSelection,hasCommerceAcceptedProductSelection];\nconst reasonTypes:readonly string[]=finalResponseToolSchema(EMPTY_RESPONSE_CONTRACT).properties.referralReason.type;\nconst stock:CommerceProductStock={status:'KNOWN',quantity:0,scope:'VARIANT'};const schemas=[StudioOutreachTemplateSchema,StudioInitialOutreachRenderInputSchema,StudioInitialOutreachRenderResultSchema,ComponentSchema,FrozenBindingsSchema,renderStudioInitialOutreachPreview,selectSendableOutreachOffer,purposeFor,PreparedOutreachBrandSchema,PreparedOutreachBrandMediaSchema,PreparedOutreachBrandMediaItemSchema,InitialOutreachEvaluationInputSchema,InitialOutreachEvaluationResultSchema,InitialOutreachRenderInputSchema,InitialOutreachRenderResultSchema]; const evaluator: typeof evaluateInitialOutreach=evaluateInitialOutreachPreview;`,
+  );
+  execFileSync(
+    resolve(root, "node_modules/.bin/tsc"),
+    [
+      "--noEmit",
+      "--skipLibCheck",
+      "--strictNullChecks",
+      "--module",
+      "NodeNext",
+      "--moduleResolution",
+      "NodeNext",
+      "--target",
+      "ES2022",
+      join(temp, "types.mts"),
+    ],
+    { cwd: temp, stdio: "pipe" },
+  );
+  const smoke = `
  import {ConversationBrandImageOriginSchema,ConversationMediaDeliveryPlanSchema,buildConversationBrandImageDeliveryPlan,digestConversationMediaDeliveryPlan,composeCommerceWhatsAppPreview} from '@modainteract/moda-interact-shared/commerce/presentation';
  import {CommerceCurrentCustomerMessagesSchema,prepareCurrentCustomerMessages,readCommerceRecommendationSelection,isCommerceShippingObservationForSelection,finalResponseToolSchema,EMPTY_RESPONSE_CONTRACT,ReferralReasonSchema} from '@modainteract/moda-interact-shared/commerce';
  assert.deepEqual(prepareCurrentCustomerMessages([{role:'user',content:'new subject'}]),[{role:'user',content:'new subject'}]);
@@ -100,6 +169,11 @@ assert.deepEqual(message.parameters,[{type:'body',parameters:[{type:'text',text:
  const context=mergeConversationProductContext(null,[{toolName:'commerce_get_product',products:[CommerceProductSchema.parse({...result.lines[0].currentProduct,selectedOptions:[{name:'Volume',value:'15 ml'}],stock:{status:'KNOWN',quantity:0,scope:'PRODUCT'}})],observedAt:at}],identity);
  const presented=recordCommerceProductPresentation(context,[{productId:'1',variantId:null}],identity);assert.equal(presented.presentation.references[0].productId,'1');assert.equal(presented.references[0].selectedOptions[0].name,'Volume');assert.equal('stock' in presented.references[0],false);
  console.log('Packed outreach public JS/declarations, evaluation/frozen render and generic product imports passed');`;
- writeFileSync(join(temp,'smoke.mjs'),smoke);
- execFileSync(process.execPath,[join(temp,'smoke.mjs')],{cwd:temp,stdio:'inherit'});
-}finally{rmSync(temp,{recursive:true,force:true});}
+  writeFileSync(join(temp, "smoke.mjs"), smoke);
+  execFileSync(process.execPath, [join(temp, "smoke.mjs")], {
+    cwd: temp,
+    stdio: "inherit",
+  });
+} finally {
+  rmSync(temp, { recursive: true, force: true });
+}

@@ -1,8 +1,12 @@
 import { z } from "zod";
-import { LanguageTagSchema, canonicaliseLanguageTag } from "./internationalization.js";
+import {
+  LanguageTagSchema,
+  canonicaliseLanguageTag,
+} from "./internationalization.js";
 
 export const PLATFORM_SUPPORT_LANGUAGE_TAG = "en-GB" as const;
-export const MERCHANT_COMMUNICATIONS_QUEUE_NAME = "merchant-communications" as const;
+export const MERCHANT_COMMUNICATIONS_QUEUE_NAME =
+  "merchant-communications" as const;
 export const MERCHANT_COMMUNICATIONS_SCHEMA_VERSION = 1 as const;
 
 export const MerchantSupportMessageKindSchema = z.enum([
@@ -53,11 +57,21 @@ export const MerchantTranslationReconciliationStatusSchema = z.enum([
   "FAILED",
 ]);
 
-export type MerchantSupportMessageKind = z.infer<typeof MerchantSupportMessageKindSchema>;
-export type MerchantSupportMessageState = z.infer<typeof MerchantSupportMessageStateSchema>;
-export type MerchantTranslationDirection = z.infer<typeof MerchantTranslationDirectionSchema>;
-export type MerchantMessageTranslationStatus = z.infer<typeof MerchantMessageTranslationStatusSchema>;
-export type MerchantTranslationBatchStatus = z.infer<typeof MerchantTranslationBatchStatusSchema>;
+export type MerchantSupportMessageKind = z.infer<
+  typeof MerchantSupportMessageKindSchema
+>;
+export type MerchantSupportMessageState = z.infer<
+  typeof MerchantSupportMessageStateSchema
+>;
+export type MerchantTranslationDirection = z.infer<
+  typeof MerchantTranslationDirectionSchema
+>;
+export type MerchantMessageTranslationStatus = z.infer<
+  typeof MerchantMessageTranslationStatusSchema
+>;
+export type MerchantTranslationBatchStatus = z.infer<
+  typeof MerchantTranslationBatchStatusSchema
+>;
 export type MerchantTranslationReconciliationScope = z.infer<
   typeof MerchantTranslationReconciliationScopeSchema
 >;
@@ -65,19 +79,18 @@ export type MerchantTranslationReconciliationStatus = z.infer<
   typeof MerchantTranslationReconciliationStatusSchema
 >;
 
-const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const graphemeSegmenter = new Intl.Segmenter(undefined, {
+  granularity: "grapheme",
+});
 
 export function countUnicodeGraphemes(value: string): number {
   return Array.from(graphemeSegmenter.segment(value)).length;
 }
 
-export const AuthoredSupportBodySchema = z.string().refine(
-  (value) => {
-    const graphemeCount = countUnicodeGraphemes(value);
-    return graphemeCount >= 1 && graphemeCount <= 500;
-  },
-  "Support body must contain 1 to 500 user-perceived characters",
-);
+export const AuthoredSupportBodySchema = z.string().refine((value) => {
+  const graphemeCount = countUnicodeGraphemes(value);
+  return graphemeCount >= 1 && graphemeCount <= 500;
+}, "Support body must contain 1 to 500 user-perceived characters");
 
 export const TranslatedSupportBodySchema = z.string();
 
@@ -121,11 +134,15 @@ export const MerchantTranslationReconciliationRequestContractSchema = z
   })
   .strict();
 
-export type MerchantSupportMessageContract = z.infer<typeof MerchantSupportMessageContractSchema>;
+export type MerchantSupportMessageContract = z.infer<
+  typeof MerchantSupportMessageContractSchema
+>;
 export type MerchantMessageTranslationContract = z.infer<
   typeof MerchantMessageTranslationContractSchema
 >;
-export type MerchantTranslationBatchContract = z.infer<typeof MerchantTranslationBatchContractSchema>;
+export type MerchantTranslationBatchContract = z.infer<
+  typeof MerchantTranslationBatchContractSchema
+>;
 export type MerchantTranslationReconciliationRequestContract = z.infer<
   typeof MerchantTranslationReconciliationRequestContractSchema
 >;
@@ -134,8 +151,12 @@ export function requiresMerchantTranslation(
   sourceLanguageTag: string,
   targetLanguageTag: string,
 ): boolean {
-  const sourceLanguage = new Intl.Locale(canonicaliseLanguageTag(sourceLanguageTag)).language;
-  const targetLanguage = new Intl.Locale(canonicaliseLanguageTag(targetLanguageTag)).language;
+  const sourceLanguage = new Intl.Locale(
+    canonicaliseLanguageTag(sourceLanguageTag),
+  ).language;
+  const targetLanguage = new Intl.Locale(
+    canonicaliseLanguageTag(targetLanguageTag),
+  ).language;
   return sourceLanguage !== targetLanguage;
 }
 
@@ -183,8 +204,18 @@ export const MERCHANT_COMMUNICATIONS_JOB_NAMES = {
   TRANSLATION_RECONCILE: "translation-reconcile",
 } as const;
 
-export type TranslationDispatchJob = z.infer<typeof TranslationDispatchJobSchema>;
-export type TranslationBatchSubmitJob = z.infer<typeof TranslationBatchSubmitJobSchema>;
-export type TranslationBatchPollJob = z.infer<typeof TranslationBatchPollJobSchema>;
-export type TranslationBatchResultsJob = z.infer<typeof TranslationBatchResultsJobSchema>;
-export type TranslationReconcileJob = z.infer<typeof TranslationReconcileJobSchema>;
+export type TranslationDispatchJob = z.infer<
+  typeof TranslationDispatchJobSchema
+>;
+export type TranslationBatchSubmitJob = z.infer<
+  typeof TranslationBatchSubmitJobSchema
+>;
+export type TranslationBatchPollJob = z.infer<
+  typeof TranslationBatchPollJobSchema
+>;
+export type TranslationBatchResultsJob = z.infer<
+  typeof TranslationBatchResultsJobSchema
+>;
+export type TranslationReconcileJob = z.infer<
+  typeof TranslationReconcileJobSchema
+>;

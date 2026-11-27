@@ -17,7 +17,7 @@ const DecimalStringSchema = z
   .string()
   .min(1)
   .max(32)
-  .regex(decimalStringPattern, "must be a decimal string, e.g. \"12.34\"");
+  .regex(decimalStringPattern, 'must be a decimal string, e.g. "12.34"');
 
 export const ShopifyTenantSchema = z
   .object({
@@ -43,7 +43,9 @@ export const ShopifyCustomerReferenceSchema = z
   })
   .strict();
 
-export type ShopifyCustomerReference = z.infer<typeof ShopifyCustomerReferenceSchema>;
+export type ShopifyCustomerReference = z.infer<
+  typeof ShopifyCustomerReferenceSchema
+>;
 
 export const ShopifyMoneySchema = z
   .object({
@@ -73,7 +75,9 @@ export const ShopifyCheckoutLineItemSchema = z
   })
   .strict();
 
-export type ShopifyCheckoutLineItem = z.infer<typeof ShopifyCheckoutLineItemSchema>;
+export type ShopifyCheckoutLineItem = z.infer<
+  typeof ShopifyCheckoutLineItemSchema
+>;
 
 export const ShopifyCheckoutLineItemsSchema = z
   .array(ShopifyCheckoutLineItemSchema)

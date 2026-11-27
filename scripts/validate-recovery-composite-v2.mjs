@@ -1,17 +1,32 @@
-import assert from 'node:assert/strict';
-import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join,resolve} from 'node:path';
-import {execFileSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
-import {build} from 'esbuild';
-import vm from 'node:vm';
-const artifact=process.argv[2]&&resolve(process.argv[2]);assert.ok(artifact,'Pass exact candidate tarball');
-const root=await mkdtemp(join(tmpdir(),'composite-v2-package-'));
-try{
- await writeFile(join(root,'package.json'),JSON.stringify({private:true,type:'module'}));
- execFileSync('npm',['install','--ignore-scripts','--no-audit','--no-fund','--package-lock=false',artifact],{cwd:root,stdio:'pipe'});
- const smoke=`
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { build } from "esbuild";
+import vm from "node:vm";
+const artifact = process.argv[2] && resolve(process.argv[2]);
+assert.ok(artifact, "Pass exact candidate tarball");
+const root = await mkdtemp(join(tmpdir(), "composite-v2-package-"));
+try {
+  await writeFile(
+    join(root, "package.json"),
+    JSON.stringify({ private: true, type: "module" }),
+  );
+  execFileSync(
+    "npm",
+    [
+      "install",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+      "--package-lock=false",
+      artifact,
+    ],
+    { cwd: root, stdio: "pipe" },
+  );
+  const smoke = `
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -52,15 +67,84 @@ const reference={schemaVersion:1,definitionId:'definition',sourceHash:'a'.repeat
 await writeFile('vector.json',JSON.stringify(vector));
 console.log(JSON.stringify({sameArtifactTwoLayouts:true,savedTemplatePair:true,runtime:n.getRecoveryCompositeRuntimeIdentityV2({profile:A,profileSha256:c.digestRecoveryCompositeProfile(A,hash)}).runtime,records}));
 `;
- await writeFile(join(root,'smoke.mjs'),smoke);if(process.env.MODA_COMPOSITE_V2_SMOKE_EXPORT)await writeFile(process.env.MODA_COMPOSITE_V2_SMOKE_EXPORT,smoke);
- process.stdout.write(execFileSync(process.execPath,[join(root,'smoke.mjs')],{cwd:root,encoding:'utf8'}));
- await writeFile(join(root,'types.ts'),`import {type RecoveryCompositeProfile,type RecoveryCompositeProvenanceV2,type RecoveryCompositeTrustedContextV2,type PreparedWrapper,assertRecoveryCompositeProfileSafety,parseRecoveryCompositeMultipartDeliveryPlanV2} from '@modainteract/moda-interact-shared/commerce/presentation';import {type RecoveryCompositePreparationInputV2,prepareRecoveryCompositeImageV2,getRecoveryCompositeRuntimeIdentityV2,createRecoveryCompositeImageRendererV2} from '@modainteract/moda-interact-shared/commerce/presentation/node';const f=(p:RecoveryCompositeProfile,h:string)=>{assertRecoveryCompositeProfileSafety(p);const identity=getRecoveryCompositeRuntimeIdentityV2({profile:p,profileSha256:h});return createRecoveryCompositeImageRendererV2({profile:p,profileSha256:h});};void f;const field:PreparedWrapper['compositeProfileSha256']=undefined;void field;const run=(i:RecoveryCompositePreparationInputV2)=>prepareRecoveryCompositeImageV2(i);void run;void parseRecoveryCompositeMultipartDeliveryPlanV2;`);
- execFileSync(process.execPath,[resolve('node_modules/typescript/bin/tsc'),'--noEmit','--strict','--skipLibCheck','--module','NodeNext','--moduleResolution','NodeNext','--target','ES2022',join(root,'types.ts')],{cwd:root,stdio:'pipe'});
- await writeFile(join(root,'browser.mjs'),`export * from '@modainteract/moda-interact-shared/commerce/presentation';`);
- const bundled=await build({absWorkingDir:root,entryPoints:['browser.mjs'],bundle:true,platform:'browser',format:'iife',globalName:'Presentation',write:false,metafile:true});
- assert.ok(!Object.keys(bundled.metafile.inputs).some(p=>/node:|sharp|@aws-sdk|prisma|\/logging\/|\/observability\/|langchain/.test(p)));
- const vector=JSON.parse(await readFile(join(root,'vector.json'),'utf8')),context=vm.createContext({Intl,URL,TextEncoder,TextDecoder,structuredClone,vector,sha:v=>createHash('sha256').update(v).digest('hex')});
- vm.runInContext(bundled.outputFiles[0].text,context,{timeout:10000});
- assert.equal(vm.runInContext('Presentation.parseRecoveryCompositeMultipartDeliveryPlanV2(vector.carrier,{checkoutUrl:"legacy",compositeV2:vector.trusted},sha).parts.length',context),1);
- console.log(JSON.stringify({artifactSha256:createHash('sha256').update(await readFile(artifact)).digest('hex'),installedTypes:true,browserIsolation:true}));
-}finally{await rm(root,{recursive:true,force:true});}
+  await writeFile(join(root, "smoke.mjs"), smoke);
+  if (process.env.MODA_COMPOSITE_V2_SMOKE_EXPORT)
+    await writeFile(process.env.MODA_COMPOSITE_V2_SMOKE_EXPORT, smoke);
+  process.stdout.write(
+    execFileSync(process.execPath, [join(root, "smoke.mjs")], {
+      cwd: root,
+      encoding: "utf8",
+    }),
+  );
+  await writeFile(
+    join(root, "types.ts"),
+    `import {type RecoveryCompositeProfile,type RecoveryCompositeProvenanceV2,type RecoveryCompositeTrustedContextV2,type PreparedWrapper,assertRecoveryCompositeProfileSafety,parseRecoveryCompositeMultipartDeliveryPlanV2} from '@modainteract/moda-interact-shared/commerce/presentation';import {type RecoveryCompositePreparationInputV2,prepareRecoveryCompositeImageV2,getRecoveryCompositeRuntimeIdentityV2,createRecoveryCompositeImageRendererV2} from '@modainteract/moda-interact-shared/commerce/presentation/node';const f=(p:RecoveryCompositeProfile,h:string)=>{assertRecoveryCompositeProfileSafety(p);const identity=getRecoveryCompositeRuntimeIdentityV2({profile:p,profileSha256:h});return createRecoveryCompositeImageRendererV2({profile:p,profileSha256:h});};void f;const field:PreparedWrapper['compositeProfileSha256']=undefined;void field;const run=(i:RecoveryCompositePreparationInputV2)=>prepareRecoveryCompositeImageV2(i);void run;void parseRecoveryCompositeMultipartDeliveryPlanV2;`,
+  );
+  execFileSync(
+    process.execPath,
+    [
+      resolve("node_modules/typescript/bin/tsc"),
+      "--noEmit",
+      "--strict",
+      "--skipLibCheck",
+      "--module",
+      "NodeNext",
+      "--moduleResolution",
+      "NodeNext",
+      "--target",
+      "ES2022",
+      join(root, "types.ts"),
+    ],
+    { cwd: root, stdio: "pipe" },
+  );
+  await writeFile(
+    join(root, "browser.mjs"),
+    `export * from '@modainteract/moda-interact-shared/commerce/presentation';`,
+  );
+  const bundled = await build({
+    absWorkingDir: root,
+    entryPoints: ["browser.mjs"],
+    bundle: true,
+    platform: "browser",
+    format: "iife",
+    globalName: "Presentation",
+    write: false,
+    metafile: true,
+  });
+  assert.ok(
+    !Object.keys(bundled.metafile.inputs).some((p) =>
+      /node:|sharp|@aws-sdk|prisma|\/logging\/|\/observability\/|langchain/.test(
+        p,
+      ),
+    ),
+  );
+  const vector = JSON.parse(await readFile(join(root, "vector.json"), "utf8")),
+    context = vm.createContext({
+      Intl,
+      URL,
+      TextEncoder,
+      TextDecoder,
+      structuredClone,
+      vector,
+      sha: (v) => createHash("sha256").update(v).digest("hex"),
+    });
+  vm.runInContext(bundled.outputFiles[0].text, context, { timeout: 10000 });
+  assert.equal(
+    vm.runInContext(
+      'Presentation.parseRecoveryCompositeMultipartDeliveryPlanV2(vector.carrier,{checkoutUrl:"legacy",compositeV2:vector.trusted},sha).parts.length',
+      context,
+    ),
+    1,
+  );
+  console.log(
+    JSON.stringify({
+      artifactSha256: createHash("sha256")
+        .update(await readFile(artifact))
+        .digest("hex"),
+      installedTypes: true,
+      browserIsolation: true,
+    }),
+  );
+} finally {
+  await rm(root, { recursive: true, force: true });
+}

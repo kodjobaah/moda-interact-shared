@@ -34,7 +34,8 @@ export function parseCommerceConnectionCommandHmacKey(
     for (const keyId of aesKeyring.keyIds) {
       const aesBytes = getCredentialKeyBytes(aesKeyring, keyId);
       try {
-        reusesEncryptionKey = timingSafeEqual(decoded, aesBytes) || reusesEncryptionKey;
+        reusesEncryptionKey =
+          timingSafeEqual(decoded, aesBytes) || reusesEncryptionKey;
       } finally {
         aesBytes.fill(0); // Only wipes the defensive copy, not the keyring.
       }

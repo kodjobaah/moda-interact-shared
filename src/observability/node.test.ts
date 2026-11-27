@@ -6,15 +6,11 @@ import { initNodeObservability, resolveSampler } from "./node.js";
 const TRACE_ID = "ffffffffffffffffffffffffffffffff";
 const SPAN_ID = "ffffffffffffffff";
 
-function decision(sampler: ReturnType<typeof resolveSampler>): SamplingDecision {
-  return sampler.shouldSample(
-    ROOT_CONTEXT,
-    TRACE_ID,
-    "test-span",
-    0,
-    {},
-    [],
-  ).decision;
+function decision(
+  sampler: ReturnType<typeof resolveSampler>,
+): SamplingDecision {
+  return sampler.shouldSample(ROOT_CONTEXT, TRACE_ID, "test-span", 0, {}, [])
+    .decision;
 }
 
 function withSamplerEnvironment(

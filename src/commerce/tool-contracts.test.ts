@@ -17,10 +17,14 @@ import {
 } from "./index";
 import { exampleTurn } from "./fixtures";
 
-const ok = (schema: { safeParse: (value: unknown) => { success: boolean } }, value: unknown) =>
-  assert.equal(schema.safeParse(value).success, true);
-const bad = (schema: { safeParse: (value: unknown) => { success: boolean } }, value: unknown) =>
-  assert.equal(schema.safeParse(value).success, false);
+const ok = (
+  schema: { safeParse: (value: unknown) => { success: boolean } },
+  value: unknown,
+) => assert.equal(schema.safeParse(value).success, true);
+const bad = (
+  schema: { safeParse: (value: unknown) => { success: boolean } },
+  value: unknown,
+) => assert.equal(schema.safeParse(value).success, false);
 
 const product = {
   productId: "product_123",
@@ -126,16 +130,18 @@ test("six policy input/output fixtures preserve exact money and explicit unknown
     commerce_search_products: [
       { query: "coat" },
       {
-        products: [{
-          ...product,
-          categories: ["Running", "Accessories"],
-          imageUrl: "https://store.example.com/media/socks.jpg",
-          saleEvidence: {
-            regularPrice: "20.00",
-            salePrice: "22.00",
-            observedAt: "2026-10-29T18:00:00.000Z",
+        products: [
+          {
+            ...product,
+            categories: ["Running", "Accessories"],
+            imageUrl: "https://store.example.com/media/socks.jpg",
+            saleEvidence: {
+              regularPrice: "20.00",
+              salePrice: "22.00",
+              observedAt: "2026-10-29T18:00:00.000Z",
+            },
           },
-        }],
+        ],
         cursor: null,
         truncated: false,
       },
@@ -364,44 +370,141 @@ test("combination facts preserve source nulls, empty observations, and provider-
   const shopifyFacts = {
     discountClasses: ["ORDER", "PRODUCT"],
     shopifyPlus: true,
-    combinesWith: { orderDiscounts: true, productDiscounts: false, shippingDiscounts: null },
+    combinesWith: {
+      orderDiscounts: true,
+      productDiscounts: false,
+      shippingDiscounts: null,
+    },
     discountTags: ["VIP"],
     allowedSameLineProductTags: ["BUNDLE"],
   } satisfies CommerceDiscountCombinationFacts;
-  assert.deepEqual(CommerceDiscountCombinationFactsSchema.parse(shopifyFacts), shopifyFacts);
-  assert.deepEqual(CommerceDiscountCombinationFactsSchema.parse({
-    discountClasses: null, shopifyPlus: null, combinesWith: null,
-    discountTags: null, allowedSameLineProductTags: null,
-  }), { discountClasses: null, shopifyPlus: null, combinesWith: null, discountTags: null, allowedSameLineProductTags: null });
-  assert.deepEqual(CommerceDiscountCombinationFactsSchema.parse({
-    discountClasses: [], shopifyPlus: false,
-    combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false },
-    discountTags: [], allowedSameLineProductTags: [],
-  }).combinesWith, { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false });
-  assert.equal(CommerceDiscountConditionFactsSchema.parse({ ...discountFacts,
-    individualUse: null, combination: shopifyFacts }).individualUse, null);
-  assert.equal(CommerceDiscountConditionFactsSchema.parse({ ...discountFacts,
-    completeness: "PARTIAL", individualUse: null, combination: {
-      discountClasses: null, shopifyPlus: null,
-      combinesWith: { orderDiscounts: true, productDiscounts: null, shippingDiscounts: null },
-      discountTags: null, allowedSameLineProductTags: null,
-    } }).completeness, "PARTIAL");
-  bad(CommerceDiscountCombinationFactsSchema, { ...shopifyFacts, unexpected: true });
-  bad(CommerceDiscountCombinationFactsSchema, { ...shopifyFacts, discountClasses: ["ORDER", "PRODUCT", "SHIPPING", "ORDER"] });
-  bad(CommerceDiscountCombinationFactsSchema, { ...shopifyFacts, shopifyPlus: "true" });
-  bad(CommerceDiscountCombinationFactsSchema, { ...shopifyFacts, combinesWith: { orderDiscounts: true, productDiscounts: true, shippingDiscounts: "unknown" } });
-  bad(CommerceDiscountCombinationFactsSchema, { ...shopifyFacts, combinesWith: { orderDiscounts: true, productDiscounts: true, shippingDiscounts: false, unexpected: true } });
-  bad(CommerceDiscountCombinationFactsSchema, { ...shopifyFacts, discountTags: ["x".repeat(129)] });
-  bad(CommerceDiscountCombinationFactsSchema, { ...shopifyFacts, allowedSameLineProductTags: Array(65).fill("tag") });
+  assert.deepEqual(
+    CommerceDiscountCombinationFactsSchema.parse(shopifyFacts),
+    shopifyFacts,
+  );
+  assert.deepEqual(
+    CommerceDiscountCombinationFactsSchema.parse({
+      discountClasses: null,
+      shopifyPlus: null,
+      combinesWith: null,
+      discountTags: null,
+      allowedSameLineProductTags: null,
+    }),
+    {
+      discountClasses: null,
+      shopifyPlus: null,
+      combinesWith: null,
+      discountTags: null,
+      allowedSameLineProductTags: null,
+    },
+  );
+  assert.deepEqual(
+    CommerceDiscountCombinationFactsSchema.parse({
+      discountClasses: [],
+      shopifyPlus: false,
+      combinesWith: {
+        orderDiscounts: false,
+        productDiscounts: false,
+        shippingDiscounts: false,
+      },
+      discountTags: [],
+      allowedSameLineProductTags: [],
+    }).combinesWith,
+    {
+      orderDiscounts: false,
+      productDiscounts: false,
+      shippingDiscounts: false,
+    },
+  );
+  assert.equal(
+    CommerceDiscountConditionFactsSchema.parse({
+      ...discountFacts,
+      individualUse: null,
+      combination: shopifyFacts,
+    }).individualUse,
+    null,
+  );
+  assert.equal(
+    CommerceDiscountConditionFactsSchema.parse({
+      ...discountFacts,
+      completeness: "PARTIAL",
+      individualUse: null,
+      combination: {
+        discountClasses: null,
+        shopifyPlus: null,
+        combinesWith: {
+          orderDiscounts: true,
+          productDiscounts: null,
+          shippingDiscounts: null,
+        },
+        discountTags: null,
+        allowedSameLineProductTags: null,
+      },
+    }).completeness,
+    "PARTIAL",
+  );
+  bad(CommerceDiscountCombinationFactsSchema, {
+    ...shopifyFacts,
+    unexpected: true,
+  });
+  bad(CommerceDiscountCombinationFactsSchema, {
+    ...shopifyFacts,
+    discountClasses: ["ORDER", "PRODUCT", "SHIPPING", "ORDER"],
+  });
+  bad(CommerceDiscountCombinationFactsSchema, {
+    ...shopifyFacts,
+    shopifyPlus: "true",
+  });
+  bad(CommerceDiscountCombinationFactsSchema, {
+    ...shopifyFacts,
+    combinesWith: {
+      orderDiscounts: true,
+      productDiscounts: true,
+      shippingDiscounts: "unknown",
+    },
+  });
+  bad(CommerceDiscountCombinationFactsSchema, {
+    ...shopifyFacts,
+    combinesWith: {
+      orderDiscounts: true,
+      productDiscounts: true,
+      shippingDiscounts: false,
+      unexpected: true,
+    },
+  });
+  bad(CommerceDiscountCombinationFactsSchema, {
+    ...shopifyFacts,
+    discountTags: ["x".repeat(129)],
+  });
+  bad(CommerceDiscountCombinationFactsSchema, {
+    ...shopifyFacts,
+    allowedSameLineProductTags: Array(65).fill("tag"),
+  });
 });
 
 test("discount detail identity distinguishes unknown provider identity from an authoritative value", () => {
-  ok(CommerceDiscountDetailsSchema, { ...discountDetails, providerDiscountId: null });
+  ok(CommerceDiscountDetailsSchema, {
+    ...discountDetails,
+    providerDiscountId: null,
+  });
   ok(CommerceDiscountDetailsSchema, discountDetails);
-  bad(CommerceDiscountDetailsSchema, { ...discountDetails, providerDiscountId: "" });
-  bad(CommerceDiscountDetailsSchema, { ...discountDetails, providerDiscountId: "x".repeat(192) });
-  bad(CommerceDiscountDetailsSchema, { ...discountDetails, providerDiscountId: null, other: true });
-  const { providerDiscountId: _providerDiscountId, ...withoutProviderIdentity } = discountDetails;
+  bad(CommerceDiscountDetailsSchema, {
+    ...discountDetails,
+    providerDiscountId: "",
+  });
+  bad(CommerceDiscountDetailsSchema, {
+    ...discountDetails,
+    providerDiscountId: "x".repeat(192),
+  });
+  bad(CommerceDiscountDetailsSchema, {
+    ...discountDetails,
+    providerDiscountId: null,
+    other: true,
+  });
+  const {
+    providerDiscountId: _providerDiscountId,
+    ...withoutProviderIdentity
+  } = discountDetails;
   bad(CommerceDiscountDetailsSchema, withoutProviderIdentity);
 });
 
@@ -445,8 +548,14 @@ test("existing products remain compatible and sale evidence stays structural", (
     salePrice: "16.00",
     observedAt: "not-a-date",
   });
-  bad(CommerceToolInputs.commerce_get_product, { productId: "", variantId: null });
-  bad(CommerceToolInputs.commerce_get_product, { productId: "product_123", variantId: 7 });
+  bad(CommerceToolInputs.commerce_get_product, {
+    productId: "",
+    variantId: null,
+  });
+  bad(CommerceToolInputs.commerce_get_product, {
+    productId: "product_123",
+    variantId: 7,
+  });
   bad(CommerceToolInputs.commerce_get_product, {
     productId: "product_123",
     variantId: null,

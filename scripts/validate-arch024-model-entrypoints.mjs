@@ -26,4 +26,6 @@ for (const source of [
   });
 }
 
-console.log("ARCH-024 model entrypoints are clean and importable without credentials.");
+console.log(
+  "ARCH-024 model entrypoints are clean and importable without credentials.",
+);

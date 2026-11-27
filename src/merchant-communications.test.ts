@@ -66,21 +66,33 @@ test("counts Unicode grapheme clusters rather than UTF-16 code units", () => {
   assert.equal(countUnicodeGraphemes("👩‍💻"), 1);
   assert.equal(countUnicodeGraphemes("e\u0301"), 1);
   assert.equal(countUnicodeGraphemes("😀"), 1);
-  assert.equal(AuthoredSupportBodySchema.safeParse("👩‍💻".repeat(500)).success, true);
-  assert.equal(AuthoredSupportBodySchema.safeParse("👩‍💻".repeat(501)).success, false);
+  assert.equal(
+    AuthoredSupportBodySchema.safeParse("👩‍💻".repeat(500)).success,
+    true,
+  );
+  assert.equal(
+    AuthoredSupportBodySchema.safeParse("👩‍💻".repeat(501)).success,
+    false,
+  );
   assert.equal(AuthoredSupportBodySchema.safeParse("").success, false);
 });
 
 test("translated output is not limited by the authored-body cap", () => {
   const translatedBody = "x".repeat(501);
-  assert.equal(TranslatedSupportBodySchema.parse(translatedBody), translatedBody);
-  assert.equal(MerchantMessageTranslationContractSchema.parse({
-    direction: "ADMIN_TO_MERCHANT",
-    sourceLanguageTag: "en-GB",
-    targetLanguageTag: "de-DE",
-    status: "AVAILABLE",
+  assert.equal(
+    TranslatedSupportBodySchema.parse(translatedBody),
     translatedBody,
-  }).translatedBody, translatedBody);
+  );
+  assert.equal(
+    MerchantMessageTranslationContractSchema.parse({
+      direction: "ADMIN_TO_MERCHANT",
+      sourceLanguageTag: "en-GB",
+      targetLanguageTag: "de-DE",
+      status: "AVAILABLE",
+      translatedBody,
+    }).translatedBody,
+    translatedBody,
+  );
 });
 
 test("routes by canonical primary language", () => {
@@ -98,22 +110,31 @@ test("queue payload schemas are strict and contain only durable identifiers", ()
     "translation-batch-results",
     "translation-reconcile",
   ]);
-  assert.deepEqual(TranslationDispatchJobSchema.parse({
-    schemaVersion: 1,
-    translationId: "translation-1",
-  }), {
-    schemaVersion: 1,
-    translationId: "translation-1",
-  });
-  assert.equal(TranslationDispatchJobSchema.safeParse({
-    schemaVersion: 1,
-    translationId: "translation-1",
-    body: "secret text",
-  }).success, false);
-  assert.equal(TranslationBatchPollJobSchema.safeParse({
-    schemaVersion: 1,
-    translationBatchId: "batch-1",
-    pollSequence: 2,
-    shopId: "shop-1",
-  }).success, false);
+  assert.deepEqual(
+    TranslationDispatchJobSchema.parse({
+      schemaVersion: 1,
+      translationId: "translation-1",
+    }),
+    {
+      schemaVersion: 1,
+      translationId: "translation-1",
+    },
+  );
+  assert.equal(
+    TranslationDispatchJobSchema.safeParse({
+      schemaVersion: 1,
+      translationId: "translation-1",
+      body: "secret text",
+    }).success,
+    false,
+  );
+  assert.equal(
+    TranslationBatchPollJobSchema.safeParse({
+      schemaVersion: 1,
+      translationBatchId: "batch-1",
+      pollSequence: 2,
+      shopId: "shop-1",
+    }).success,
+    false,
+  );
 });

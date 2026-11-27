@@ -2,9 +2,19 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-const commerceDeclarations = readFileSync(resolve("dist/commerce/index.d.ts"), "utf8");
-for (const name of ["CommerceConversationToolContextSchema", "CommerceConversationToolContext"])
- assert.equal(commerceDeclarations.includes(name), false, `${name} remains in built Commerce declarations`);
+const commerceDeclarations = readFileSync(
+  resolve("dist/commerce/index.d.ts"),
+  "utf8",
+);
+for (const name of [
+  "CommerceConversationToolContextSchema",
+  "CommerceConversationToolContext",
+])
+  assert.equal(
+    commerceDeclarations.includes(name),
+    false,
+    `${name} remains in built Commerce declarations`,
+  );
 const code = `
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';

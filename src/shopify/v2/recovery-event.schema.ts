@@ -74,10 +74,14 @@ export const ShopifyRecoveryEventV2Schema = z.discriminatedUnion("eventType", [
   ShopifyOrderCompletedEventV2Schema,
 ]);
 
-export type ShopifyRecoveryEventV2 = z.infer<typeof ShopifyRecoveryEventV2Schema>;
+export type ShopifyRecoveryEventV2 = z.infer<
+  typeof ShopifyRecoveryEventV2Schema
+>;
 export type ShopifyRecoveryEventTypeV2 = ShopifyRecoveryEventV2["eventType"];
 
-export function parseShopifyRecoveryEventV2(input: unknown): ShopifyRecoveryEventV2 {
+export function parseShopifyRecoveryEventV2(
+  input: unknown,
+): ShopifyRecoveryEventV2 {
   return ShopifyRecoveryEventV2Schema.parse(input);
 }
 
@@ -153,7 +157,10 @@ export function createShopifyOrderCorrelationOrderingKey(input: {
   checkoutToken: string | null;
 }): string {
   if (input.checkoutToken) {
-    return createShopifyPendingRecoveryOrderingKey(input.shopId, input.checkoutToken);
+    return createShopifyPendingRecoveryOrderingKey(
+      input.shopId,
+      input.checkoutToken,
+    );
   }
 
   if (typeof input.orderId !== "string" || input.orderId.length === 0) {

@@ -34,20 +34,78 @@ test("validates the exact Merchant Knowledge Purpose and Data Format identities"
     ),
     [...MERCHANT_KNOWLEDGE_DATA_FORMAT_KEYS],
   );
-  assert.equal(MerchantKnowledgePurposeKeySchema.safeParse("SUPPORT").success, false);
-  assert.equal(MerchantKnowledgeDataFormatKeySchema.safeParse("PDF").success, false);
+  assert.equal(
+    MerchantKnowledgePurposeKeySchema.safeParse("SUPPORT").success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeDataFormatKeySchema.safeParse("PDF").success,
+    false,
+  );
 });
 
 test("validates strict plan configuration bounds and allowed source type identities", () => {
-  assert.equal(MerchantKnowledgeFeatureConfigurationSchema.safeParse(configuration).success, true);
-  assert.equal(MerchantKnowledgeFeatureConfigurationSchema.safeParse({ ...configuration, schemaVersion: 2 }).success, false);
-  assert.equal(MerchantKnowledgeFeatureConfigurationSchema.safeParse({ ...configuration, maxKnowledgeSources: 0 }).success, false);
-  assert.equal(MerchantKnowledgeFeatureConfigurationSchema.safeParse({ ...configuration, maxKnowledgeSources: 101 }).success, false);
-  assert.equal(MerchantKnowledgeFeatureConfigurationSchema.safeParse({ ...configuration, maxContentUnitsPerSource: 0 }).success, false);
-  assert.equal(MerchantKnowledgeFeatureConfigurationSchema.safeParse({ ...configuration, maxContentUnitsPerSource: 25001 }).success, false);
-  assert.equal(MerchantKnowledgeFeatureConfigurationSchema.safeParse({ ...configuration, extra: true }).success, false);
-  assert.equal(MerchantKnowledgeAllowedSourceTypeSchema.safeParse({ ...configuration.allowedSourceTypes[0], extra: true }).success, false);
-  assert.equal(MerchantKnowledgeFeatureConfigurationSchema.safeParse({ ...configuration, allowedSourceTypes: [] }).success, true);
+  assert.equal(
+    MerchantKnowledgeFeatureConfigurationSchema.safeParse(configuration)
+      .success,
+    true,
+  );
+  assert.equal(
+    MerchantKnowledgeFeatureConfigurationSchema.safeParse({
+      ...configuration,
+      schemaVersion: 2,
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeFeatureConfigurationSchema.safeParse({
+      ...configuration,
+      maxKnowledgeSources: 0,
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeFeatureConfigurationSchema.safeParse({
+      ...configuration,
+      maxKnowledgeSources: 101,
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeFeatureConfigurationSchema.safeParse({
+      ...configuration,
+      maxContentUnitsPerSource: 0,
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeFeatureConfigurationSchema.safeParse({
+      ...configuration,
+      maxContentUnitsPerSource: 25001,
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeFeatureConfigurationSchema.safeParse({
+      ...configuration,
+      extra: true,
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeAllowedSourceTypeSchema.safeParse({
+      ...configuration.allowedSourceTypes[0],
+      extra: true,
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeFeatureConfigurationSchema.safeParse({
+      ...configuration,
+      allowedSourceTypes: [],
+    }).success,
+    true,
+  );
 });
 
 test("rejects duplicate pairs without embedding the database compatibility matrix", () => {
@@ -91,12 +149,57 @@ test("validates a strict versioned processing job identity payload", () => {
     generation: 1,
     requestedAt: "2026-09-30T07:30:00+02:00",
   };
-  assert.equal(MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse(job).success, true);
-  assert.equal(MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({ ...job, extra: true }).success, false);
-  assert.equal(MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({ ...job, requestedAt: "2026-09-30" }).success, false);
-  assert.equal(MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({ ...job, requestedAt: "2026-09-30T07:30:00" }).success, false);
-  assert.equal(MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({ ...job, schemaVersion: 2 }).success, false);
-  assert.equal(MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({ ...job, shopId: "  " }).success, false);
-  assert.equal(MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({ ...job, sourceRevisionId: "x".repeat(129) }).success, false);
-  assert.equal(MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({ ...job, generation: 0 }).success, false);
+  assert.equal(
+    MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse(job).success,
+    true,
+  );
+  assert.equal(
+    MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({
+      ...job,
+      extra: true,
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({
+      ...job,
+      requestedAt: "2026-09-30",
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({
+      ...job,
+      requestedAt: "2026-09-30T07:30:00",
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({
+      ...job,
+      schemaVersion: 2,
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({
+      ...job,
+      shopId: "  ",
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({
+      ...job,
+      sourceRevisionId: "x".repeat(129),
+    }).success,
+    false,
+  );
+  assert.equal(
+    MerchantKnowledgeProcessSourceRevisionJobSchema.safeParse({
+      ...job,
+      generation: 0,
+    }).success,
+    false,
+  );
 });

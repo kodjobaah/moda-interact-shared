@@ -7,7 +7,10 @@ import {
   createShopifyOrderJobId,
   createShopifyWebhookJobId,
 } from "./node.js";
-import { parseShopifyDiscountSyncJob, SHOPIFY_DISCOUNT_SYNC_REASONS } from "./queue-contracts.js";
+import {
+  parseShopifyDiscountSyncJob,
+  SHOPIFY_DISCOUNT_SYNC_REASONS,
+} from "./queue-contracts.js";
 
 test("job id is deterministic", () => {
   const id1 = createShopifyWebhookJobId("app_1", "delivery_1");
@@ -68,25 +71,29 @@ test("rejects empty inputs", () => {
 });
 
 test("discount webhook payload requires delivery and topic", () => {
-  assert.throws(() => parseShopifyDiscountSyncJob({
-    schemaVersion: 1,
-    shopId: "shop_1",
-    shopDomain: "shop.example.com",
-    reason: "DISCOUNT_WEBHOOK",
-    requestedAt: "2026-09-16T12:00:00.000Z",
-    deliveryId: null,
-    webhookTopic: null,
-  }));
+  assert.throws(() =>
+    parseShopifyDiscountSyncJob({
+      schemaVersion: 1,
+      shopId: "shop_1",
+      shopDomain: "shop.example.com",
+      reason: "DISCOUNT_WEBHOOK",
+      requestedAt: "2026-09-16T12:00:00.000Z",
+      deliveryId: null,
+      webhookTopic: null,
+    }),
+  );
 
-  assert.throws(() => parseShopifyDiscountSyncJob({
-    schemaVersion: 1,
-    shopId: "shop_1",
-    shopDomain: "shop.example.com",
-    reason: "DISCOUNT_WEBHOOK",
-    requestedAt: "2026-09-16T12:00:00.000Z",
-    deliveryId: "delivery_123",
-    webhookTopic: null,
-  }));
+  assert.throws(() =>
+    parseShopifyDiscountSyncJob({
+      schemaVersion: 1,
+      shopId: "shop_1",
+      shopDomain: "shop.example.com",
+      reason: "DISCOUNT_WEBHOOK",
+      requestedAt: "2026-09-16T12:00:00.000Z",
+      deliveryId: "delivery_123",
+      webhookTopic: null,
+    }),
+  );
 });
 
 test("admin-requested discount sync payload is accepted", () => {
@@ -104,15 +111,17 @@ test("admin-requested discount sync payload is accepted", () => {
 });
 
 test("non-webhook payload rejects unexpected webhook topic", () => {
-  assert.throws(() => parseShopifyDiscountSyncJob({
-    schemaVersion: 1,
-    shopId: "shop_1",
-    shopDomain: "shop.example.com",
-    reason: "SUBSCRIPTION_ACTIVATED",
-    requestedAt: "2026-09-16T12:00:00.000Z",
-    deliveryId: null,
-    webhookTopic: "discounts/create",
-  }));
+  assert.throws(() =>
+    parseShopifyDiscountSyncJob({
+      schemaVersion: 1,
+      shopId: "shop_1",
+      shopDomain: "shop.example.com",
+      reason: "SUBSCRIPTION_ACTIVATED",
+      requestedAt: "2026-09-16T12:00:00.000Z",
+      deliveryId: null,
+      webhookTopic: "discounts/create",
+    }),
+  );
 });
 
 test("discount sync job ids are deterministic and dedupe by delivery for webhooks", () => {
@@ -124,8 +133,14 @@ test("discount sync job ids are deterministic and dedupe by delivery for webhook
   };
 
   const id1 = createShopifyDiscountSyncJobId(event);
-  const id2 = createShopifyDiscountSyncJobId({ ...event, deliveryId: "delivery_123" });
-  const id3 = createShopifyDiscountSyncJobId({ ...event, deliveryId: "delivery_456" });
+  const id2 = createShopifyDiscountSyncJobId({
+    ...event,
+    deliveryId: "delivery_123",
+  });
+  const id3 = createShopifyDiscountSyncJobId({
+    ...event,
+    deliveryId: "delivery_456",
+  });
 
   assert.equal(id1, id2);
   assert.notEqual(id1, id3);
@@ -134,12 +149,15 @@ test("discount sync job ids are deterministic and dedupe by delivery for webhook
 });
 
 test("non-webhook discount sync reasons produce bounded stable ids", () => {
-  const ids = SHOPIFY_DISCOUNT_SYNC_REASONS.filter((reason) => reason !== "DISCOUNT_WEBHOOK")
-    .map((reason) => createShopifyDiscountSyncJobId({
+  const ids = SHOPIFY_DISCOUNT_SYNC_REASONS.filter(
+    (reason) => reason !== "DISCOUNT_WEBHOOK",
+  ).map((reason) =>
+    createShopifyDiscountSyncJobId({
       shopId: "shop_1",
       reason,
       requestedAt: "2026-09-16T12:00:00.000Z",
-    }));
+    }),
+  );
 
   assert.equal(ids.length, 4);
   ids.forEach((id) => {

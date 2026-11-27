@@ -63,7 +63,7 @@ test("GenAI metrics have bounded attributes across fuzzed names and outcomes", a
   assert.doesNotMatch(serialized, /SECRET_GENAI_PAYLOAD/);
   const serializedAttributes = JSON.stringify(
     collected.flatMap((metric) =>
-      metric.points.map((point) => point.attributes)
+      metric.points.map((point) => point.attributes),
     ),
   );
   assert.doesNotMatch(

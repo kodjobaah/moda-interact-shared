@@ -24,30 +24,30 @@ specific entry point for the contract you consume. Only paths listed in
 `package.json` `exports` are public imports; a file under `src` or `dist` is not
 necessarily a supported package subpath. Type-only exports require `import type`.
 
-| Import suffix after `@modainteract/moda-interact-shared` | Use it for |
-|---|---|
-| (none) | Convenience re-exports of internationalization, billing, merchant communications, recovery policy and Shopify contracts only. |
-| `/internationalization` | Language/country/currency/time-zone normalization, international context and ICU message catalogue validation/rendering. |
-| `/billing` | Billing plan/usage contracts, provider-status normalization, subscription-reconciliation jobs, purchased-credit counters and deterministic billing identifiers. |
-| `/recovery-policy` | Recovery offer modes and validation of an already-resolved effective recovery policy. Does not retrieve or decide merchant entitlements. |
-| `/whatsapp` | Normalized inbound WhatsApp content/message schemas and parsers. Provider delivery statuses are in `/billing`. |
-| `/whatsapp-template-events` | ARCH-047 v2 Meta template-status observations: strict nine-field schema and pure occurrence UUID v4 event/job ID formatters. |
-| `/whatsapp-template-events/fixtures` | Portable JSON golden vectors for v2 status observations and expected BullMQ job IDs. |
-| `/merchant-communications` | Merchant communication and translation job contracts, constants and validation. |
-| `/merchant-communications/node` | Node-only deterministic translation queue-job identifiers. |
-| `/shopify` | Shopify commerce/recovery event schemas, parsers, event versions and shared queue contracts. |
-| `/shopify/node` | Node-only hashed webhook, checkout, order, recovery and discount-sync job identifiers. |
-| `/logging` | Structured logger, levels, redaction and bounded serialization, with logger/sink types. |
-| `/logging/node` | Node logging bootstrap, configuration and flushing for process-owned destinations. |
-| `/observability` | Lightweight active-trace and observed-span helpers using installed global providers. |
-| `/observability/node` | Node OpenTelemetry initialization and lifecycle; import from process preload. |
-| `/observability/bullmq` | BullMQ telemetry adapter and options. Use in Node queue/worker configuration. |
-| `/observability/genai` | Conversation, agent and tool observation helpers with bounded metrics and span metadata. |
-| `/testing/node` | Node-only disposable PostgreSQL/Redis test infrastructure and command helpers; not application startup or production provisioning. |
-| `/commerce` | Commerce schemas, definitions, selection helpers, response validation, canonical hashing inputs and synthetic examples. |
-| `/commerce/runner` | Dependency-injected Commerce turn runner and model/tool adapter types. |
-| `/commerce/model` | Runtime-safe model catalogue, selection, OpenRouter configuration and credential AAD contracts. |
-| `/commerce/model/node` | Node-only OpenRouter chat-model adapter for the Commerce runner. |
+| Import suffix after `@modainteract/moda-interact-shared` | Use it for                                                                                                                                                      |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (none)                                                   | Convenience re-exports of internationalization, billing, merchant communications, recovery policy and Shopify contracts only.                                   |
+| `/internationalization`                                  | Language/country/currency/time-zone normalization, international context and ICU message catalogue validation/rendering.                                        |
+| `/billing`                                               | Billing plan/usage contracts, provider-status normalization, subscription-reconciliation jobs, purchased-credit counters and deterministic billing identifiers. |
+| `/recovery-policy`                                       | Recovery offer modes and validation of an already-resolved effective recovery policy. Does not retrieve or decide merchant entitlements.                        |
+| `/whatsapp`                                              | Normalized inbound WhatsApp content/message schemas and parsers. Provider delivery statuses are in `/billing`.                                                  |
+| `/whatsapp-template-events`                              | ARCH-047 v2 Meta template-status observations: strict nine-field schema and pure occurrence UUID v4 event/job ID formatters.                                    |
+| `/whatsapp-template-events/fixtures`                     | Portable JSON golden vectors for v2 status observations and expected BullMQ job IDs.                                                                            |
+| `/merchant-communications`                               | Merchant communication and translation job contracts, constants and validation.                                                                                 |
+| `/merchant-communications/node`                          | Node-only deterministic translation queue-job identifiers.                                                                                                      |
+| `/shopify`                                               | Shopify commerce/recovery event schemas, parsers, event versions and shared queue contracts.                                                                    |
+| `/shopify/node`                                          | Node-only hashed webhook, checkout, order, recovery and discount-sync job identifiers.                                                                          |
+| `/logging`                                               | Structured logger, levels, redaction and bounded serialization, with logger/sink types.                                                                         |
+| `/logging/node`                                          | Node logging bootstrap, configuration and flushing for process-owned destinations.                                                                              |
+| `/observability`                                         | Lightweight active-trace and observed-span helpers using installed global providers.                                                                            |
+| `/observability/node`                                    | Node OpenTelemetry initialization and lifecycle; import from process preload.                                                                                   |
+| `/observability/bullmq`                                  | BullMQ telemetry adapter and options. Use in Node queue/worker configuration.                                                                                   |
+| `/observability/genai`                                   | Conversation, agent and tool observation helpers with bounded metrics and span metadata.                                                                        |
+| `/testing/node`                                          | Node-only disposable PostgreSQL/Redis test infrastructure and command helpers; not application startup or production provisioning.                              |
+| `/commerce`                                              | Commerce schemas, definitions, selection helpers, response validation, canonical hashing inputs and synthetic examples.                                         |
+| `/commerce/runner`                                       | Dependency-injected Commerce turn runner and model/tool adapter types.                                                                                          |
+| `/commerce/model`                                        | Runtime-safe model catalogue, selection, OpenRouter configuration and credential AAD contracts.                                                                 |
+| `/commerce/model/node`                                   | Node-only OpenRouter chat-model adapter for the Commerce runner.                                                                                                |
 
 The root entry does **not** re-export WhatsApp, Commerce, the runner, logging,
 observability or Node helpers. Do not replace a documented subpath import with a
@@ -64,13 +64,13 @@ Import the producer/consumer's matching schema, then validate untrusted input at
 the boundary. A TypeScript type alone does not validate a received payload.
 
 ```ts
-import { NormalizedWhatsAppInboundMessageSchema } from
-  "@modainteract/moda-interact-shared/whatsapp";
+import { NormalizedWhatsAppInboundMessageSchema } from "@modainteract/moda-interact-shared/whatsapp";
 
 // rawPayload is the normalized contract, not a raw Meta webhook body.
 function acceptNormalizedMessage(rawPayload: unknown) {
   const parsed = NormalizedWhatsAppInboundMessageSchema.safeParse(rawPayload);
-  if (!parsed.success) return { ok: false as const, issues: parsed.error.issues };
+  if (!parsed.success)
+    return { ok: false as const, issues: parsed.error.issues };
   return { ok: true as const, message: parsed.data };
 }
 ```
@@ -98,28 +98,30 @@ import {
   selectCapabilities,
   deduplicateTools,
 } from "@modainteract/moda-interact-shared/commerce";
-import { runCommerceTurn, type RunnerTool } from
-  "@modainteract/moda-interact-shared/commerce/runner";
+import {
+  runCommerceTurn,
+  type RunnerTool,
+} from "@modainteract/moda-interact-shared/commerce/runner";
 ```
 
 ### Which structure goes where
 
-| Structure / API | Meaning and owner |
-|---|---|
-| `CommerceToolDraftDefinitionSchema` | Allows structurally bounded incomplete Tool-authoring data. Passing it does not make a Tool draft publishable. |
-| `CommerceToolDefinitionSchema` | Full Tool name, version, description, input schema, execution definition and response template. Stored/executed by Commerce. |
-| `validateDefinitionForPublication` | Uses a supplied `CommerceDefinitionCompiler` to check the full definition, mapped arguments and response-template paths. Commerce supplies schema-backed compilation. |
-| `ToolDescriptorSchema`, `definitionToMcpDescriptor` | Full versioned Tool descriptor versus the MCP-facing name/description/inputSchema projection. The server-only execution definition is not exposed as model instructions. |
-| `CommerceManifestSchema` | Resolved immutable release contract. Each selected Capability identifies one Feature and one exact Tool descriptor; `featureBehaviours` contains one behaviour prompt for each represented Feature. Commerce provides the manifest; callers validate it. |
-| `GrantedToolSchema`, `GrantedToolsSchema` | Pinned Tool identity, exact Tool revision, name/version and sorted originating Capability keys selected for a conversation. One Tool reused by several Capabilities is emitted once with all Capability provenance. |
-| `CommerceConversationGrantSchema` | Persisted conversation permission snapshot. Background owns it and stores the resolved release, selected Capability keys and granted Tools for reuse on later turns. Empty Capability/Tool selections are valid. |
-| `CommerceTurnIdentitySchema`, `CommerceAssertionSchema` | Background-owned turn identity and resolve/execute assertion shapes. These do not sign or verify JWT signatures; transport/authentication belongs to the services. |
-| `selectCapabilities` | Pure selection over ordinary Feature Capabilities plus caller-supplied Feature eligibility facts. There is no BASE/RECOVERY_POLICY Capability kind or mandatory `conversation_core`. |
-| `deduplicateTools` | Builds the granted-Tool union from one Tool descriptor per selected Capability while retaining deterministic Capability provenance. |
-| `manifestMatchesGrant`, `currentlyGrantedTools` | Compare pinned selection and current availability. Do not replace signature, tenant, lease or persistence checks. |
-| `CommerceToolInputs`, `CommerceToolOutputs` | Named supported operation contracts; custom authored inputs still use the validated Tool definition's schema. |
-| `CommerceBasketSchema`, `CommerceProductSchema`, `CommerceOfferSchema`, `CommerceEvidenceSchema`, `CommerceAlternativeSchema` | Bounded commerce facts/evidence exchanged between services. Parsing does not prove external facts are true or current. |
-| `CommerceToolResultSchema`, `commerceToolResultSchema` | Standard result envelope; the factory accepts a specific data schema. |
+| Structure / API                                                                                                               | Meaning and owner                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CommerceToolDraftDefinitionSchema`                                                                                           | Allows structurally bounded incomplete Tool-authoring data. Passing it does not make a Tool draft publishable.                                                                                                                                           |
+| `CommerceToolDefinitionSchema`                                                                                                | Full Tool name, version, description, input schema, execution definition and response template. Stored/executed by Commerce.                                                                                                                             |
+| `validateDefinitionForPublication`                                                                                            | Uses a supplied `CommerceDefinitionCompiler` to check the full definition, mapped arguments and response-template paths. Commerce supplies schema-backed compilation.                                                                                    |
+| `ToolDescriptorSchema`, `definitionToMcpDescriptor`                                                                           | Full versioned Tool descriptor versus the MCP-facing name/description/inputSchema projection. The server-only execution definition is not exposed as model instructions.                                                                                 |
+| `CommerceManifestSchema`                                                                                                      | Resolved immutable release contract. Each selected Capability identifies one Feature and one exact Tool descriptor; `featureBehaviours` contains one behaviour prompt for each represented Feature. Commerce provides the manifest; callers validate it. |
+| `GrantedToolSchema`, `GrantedToolsSchema`                                                                                     | Pinned Tool identity, exact Tool revision, name/version and sorted originating Capability keys selected for a conversation. One Tool reused by several Capabilities is emitted once with all Capability provenance.                                      |
+| `CommerceConversationGrantSchema`                                                                                             | Persisted conversation permission snapshot. Background owns it and stores the resolved release, selected Capability keys and granted Tools for reuse on later turns. Empty Capability/Tool selections are valid.                                         |
+| `CommerceTurnIdentitySchema`, `CommerceAssertionSchema`                                                                       | Background-owned turn identity and resolve/execute assertion shapes. These do not sign or verify JWT signatures; transport/authentication belongs to the services.                                                                                       |
+| `selectCapabilities`                                                                                                          | Pure selection over ordinary Feature Capabilities plus caller-supplied Feature eligibility facts. There is no BASE/RECOVERY_POLICY Capability kind or mandatory `conversation_core`.                                                                     |
+| `deduplicateTools`                                                                                                            | Builds the granted-Tool union from one Tool descriptor per selected Capability while retaining deterministic Capability provenance.                                                                                                                      |
+| `manifestMatchesGrant`, `currentlyGrantedTools`                                                                               | Compare pinned selection and current availability. Do not replace signature, tenant, lease or persistence checks.                                                                                                                                        |
+| `CommerceToolInputs`, `CommerceToolOutputs`                                                                                   | Named supported operation contracts; custom authored inputs still use the validated Tool definition's schema.                                                                                                                                            |
+| `CommerceBasketSchema`, `CommerceProductSchema`, `CommerceOfferSchema`, `CommerceEvidenceSchema`, `CommerceAlternativeSchema` | Bounded commerce facts/evidence exchanged between services. Parsing does not prove external facts are true or current.                                                                                                                                   |
+| `CommerceToolResultSchema`, `commerceToolResultSchema`                                                                        | Standard result envelope; the factory accepts a specific data schema.                                                                                                                                                                                    |
 
 Background owns conversation, grant and turn state. MCP receives authenticated
 shop identity and may forward only already accepted opaque adapter context, such
@@ -215,8 +217,11 @@ The normal flow is:
 associations:
 
 ```ts
-import type { ToolDescriptor, GrantedTool, CommerceToolResult } from
-  "@modainteract/moda-interact-shared/commerce";
+import type {
+  ToolDescriptor,
+  GrantedTool,
+  CommerceToolResult,
+} from "@modainteract/moda-interact-shared/commerce";
 
 // Shape of the exported RunnerTool interface, shown for explanation.
 type RunnerToolShape = {
@@ -258,15 +263,16 @@ behavior. Omitting the field preserves legacy serialization and instructions.
 The return type is discriminated:
 
 ```ts
-import type { CommerceFinalResponse } from
-  "@modainteract/moda-interact-shared/commerce";
-import type { RunnerErrorCode } from
-  "@modainteract/moda-interact-shared/commerce/runner";
+import type { CommerceFinalResponse } from "@modainteract/moda-interact-shared/commerce";
+import type { RunnerErrorCode } from "@modainteract/moda-interact-shared/commerce/runner";
 
 // Shape of RunCommerceTurnResult, shown for explanation.
 type TurnResultShape =
-  | { ok: true; result: CommerceFinalResponse;
-      usage: { modelSteps: number; remoteCalls: number } }
+  | {
+      ok: true;
+      result: CommerceFinalResponse;
+      usage: { modelSteps: number; remoteCalls: number };
+    }
   | { ok: false; error: { code: RunnerErrorCode; retryable: boolean } };
 ```
 
@@ -399,9 +405,7 @@ import {
   withObservedSpan,
 } from "@modainteract/moda-interact-shared/observability";
 
-import {
-  initNodeObservability,
-} from "@modainteract/moda-interact-shared/observability/node";
+import { initNodeObservability } from "@modainteract/moda-interact-shared/observability/node";
 ```
 
 Import `./observability/node` only from a process preload. It installs tracing,
@@ -414,8 +418,7 @@ node --import ./observability.mjs <framework-or-worker-entrypoint>
 
 ```js
 // observability.mjs
-import { initNodeObservability } from
-  "@modainteract/moda-interact-shared/observability/node";
+import { initNodeObservability } from "@modainteract/moda-interact-shared/observability/node";
 
 initNodeObservability({
   serviceName: "moda-interact-messaging",
@@ -444,8 +447,7 @@ Create the shared BullMQ telemetry adapter once per Queue or Worker options
 object and pass it through BullMQ's native `telemetry` option:
 
 ```ts
-import { createBullMQTelemetry } from
-  "@modainteract/moda-interact-shared/observability/bullmq";
+import { createBullMQTelemetry } from "@modainteract/moda-interact-shared/observability/bullmq";
 
 const telemetry = createBullMQTelemetry({
   serviceName: "moda-messaging-worker",
@@ -487,11 +489,14 @@ each nested helper whose metrics should be suppressed:
 ```ts
 const spansOnly = { recordMetrics: false } as const;
 
-await observeConversationTurn("whatsapp", () =>
-  observeAgentInvocation({ agentName: "commerce-agent" }, () =>
-    observeAgentTool("lookup-products", executeTool, spansOnly),
-    spansOnly,
-  ),
+await observeConversationTurn(
+  "whatsapp",
+  () =>
+    observeAgentInvocation(
+      { agentName: "commerce-agent" },
+      () => observeAgentTool("lookup-products", executeTool, spansOnly),
+      spansOnly,
+    ),
   spansOnly,
 );
 ```
@@ -556,17 +561,14 @@ types.
 Import Shopify contracts from:
 
 ```ts
-import {
-  // schemas, parsers, constants and types
-} from "@modainteract/moda-interact-shared/shopify";
+import {} from // schemas, parsers, constants and types
+"@modainteract/moda-interact-shared/shopify";
 ```
 
 Node-only Shopify helpers are isolated under:
 
 ```ts
-import {
-  createShopifyWebhookJobId,
-} from "@modainteract/moda-interact-shared/shopify/node";
+import { createShopifyWebhookJobId } from "@modainteract/moda-interact-shared/shopify/node";
 ```
 
 The Node-only subpath prevents `node:` built-ins from being accidentally pulled
@@ -1238,6 +1240,7 @@ a consuming service must not assume an unpublished local shared export exists
 in the npm artifact it installs.
 
 ## Complete export inventory
+
 Enumerated from the TypeScript module exports for every `package.json` public
 entry point, including re-exports and type-only symbols. Source files are linked
 for exact signatures, fields, defaults and validation constraints. This inventory
@@ -2191,7 +2194,6 @@ Type-only exports:
 
 - `Digest`
 
-
 From [src/commerce/definitions.ts](src/commerce/definitions.ts):
 
 Runtime exports:
@@ -2223,7 +2225,6 @@ Type-only exports:
 - `GrantedTool`
 - `ToolDescriptor`
 - `CommerceDefinitionCompiler`
-
 
 From [src/commerce/external.ts](src/commerce/external.ts):
 
@@ -2270,7 +2271,6 @@ Type-only exports:
 - `CodeResponseProcessorInput`
 - `CodeResponseProcessorResult`
 
-
 From [src/commerce/fixtures.ts](src/commerce/fixtures.ts):
 
 Runtime exports:
@@ -2281,7 +2281,6 @@ Runtime exports:
 - `exampleManifest`
 - `exampleGrant`
 - `exampleFinal`
-
 
 From [src/commerce/primitives.ts](src/commerce/primitives.ts):
 
@@ -2297,7 +2296,6 @@ Runtime exports:
 - `LanguageSchema`
 - `distinct`
 - `boundedJson`
-
 
 From [src/commerce/response.ts](src/commerce/response.ts):
 
@@ -2315,7 +2313,6 @@ Type-only exports:
 
 - `CommerceResponseContract`
 - `CommerceFinalResponse`
-
 
 From [src/commerce/schemas.ts](src/commerce/schemas.ts):
 
@@ -2349,7 +2346,6 @@ Type-only exports:
 - `CommerceEvidence`
 - `CommerceToolResult`
 
-
 From [src/commerce/selection.ts](src/commerce/selection.ts):
 
 Runtime exports:
@@ -2363,7 +2359,6 @@ Runtime exports:
 Type-only exports:
 
 - `FeatureFacts`
-
 
 From [src/commerce/subset.ts](src/commerce/subset.ts):
 
@@ -2409,7 +2404,6 @@ Type-only exports:
 - `RunnerTool`
 
 </details>
-
 
 ## Product discovery and code-owned discount contracts
 

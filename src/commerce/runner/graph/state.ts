@@ -1,4 +1,4 @@
-import type {CurrentTurnTransportMessage} from '../tool-transcript.js';
+import type { CurrentTurnTransportMessage } from "../tool-transcript.js";
 import type { RunnerDiagnostic } from "../diagnostics.js";
 import { Annotation } from "@langchain/langgraph";
 import type { CommerceFinalResponse } from "../../response.js";
@@ -6,7 +6,10 @@ import type { CommerceEvidence } from "../../schemas.js";
 import type { ToolDescriptor } from "../../definitions.js";
 import type { ModelStep } from "../types.js";
 
-export type CommerceRuntimeMessage = Readonly<{ tool: string; result: unknown }>;
+export type CommerceRuntimeMessage = Readonly<{
+  tool: string;
+  result: unknown;
+}>;
 
 export const CommerceTurnGraphState = Annotation.Root({
   selectionRepairUsed: Annotation<boolean>(),

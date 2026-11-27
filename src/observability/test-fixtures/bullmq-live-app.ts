@@ -22,23 +22,21 @@ const completed = new Promise<void>((resolve, reject) => {
   complete = resolve;
   fail = reject;
 });
-const worker = new Worker(
-  queueName,
-  async () => "done",
-  { connection, telemetry },
-);
+const worker = new Worker(queueName, async () => "done", {
+  connection,
+  telemetry,
+});
 worker.once("completed", () => complete?.());
 worker.once("failed", (_job, error) => fail?.(error));
 
 await worker.waitUntilReady();
-await trace.getTracer("bullmq-live-smoke").startActiveSpan(
-  "bullmq.live.root",
-  async (span) => {
+await trace
+  .getTracer("bullmq-live-smoke")
+  .startActiveSpan("bullmq.live.root", async (span) => {
     await queue.add("bounded-live-job", { safe: true });
     await completed;
     span.end();
-  },
-);
+  });
 
 await worker.close();
 await queue.obliterate({ force: true });
