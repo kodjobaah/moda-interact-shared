@@ -63,7 +63,8 @@ export function validateSubset(
     const nullable = Array.isArray(s.type);
     if (
       nullable &&
-      (s.type.length !== 2 || s.type[1] !== "null" ||
+      (s.type.length !== 2 ||
+        s.type[1] !== "null" ||
         (mode === "details" && ["object", "array"].includes(s.type[0])))
     )
       return false;

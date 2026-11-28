@@ -1,13 +1,12 @@
-import { metrics, type Attributes, type Counter, type Histogram } from "@opentelemetry/api";
 import {
-  withObservedSpan,
-  type ObservedSpanOptions,
-} from "./index.js";
+  metrics,
+  type Attributes,
+  type Counter,
+  type Histogram,
+} from "@opentelemetry/api";
+import { withObservedSpan, type ObservedSpanOptions } from "./index.js";
 
-export type {
-  ObservedSpanOptions,
-  SpanExceptionMapper,
-} from "./index.js";
+export type { ObservedSpanOptions, SpanExceptionMapper } from "./index.js";
 
 const MAX_ATTRIBUTE_LENGTH = 80;
 const meter = metrics.getMeter(
@@ -45,12 +44,13 @@ export async function observeConversationTurn<T>(
   work: () => Promise<T>,
   options: GenAIObservationOptions = {},
 ): Promise<T> {
-  const observeSpan = () => withObservedSpan(
-    `conversation.turn ${channel}`,
-    { "moda.messaging.channel": channel },
-    work,
-    options,
-  );
+  const observeSpan = () =>
+    withObservedSpan(
+      `conversation.turn ${channel}`,
+      { "moda.messaging.channel": channel },
+      work,
+      options,
+    );
 
   return observeGenAIOperation(
     turnDuration,
@@ -68,17 +68,18 @@ export async function observeAgentInvocation<T>(
 ): Promise<T> {
   const agentName = boundedSpanValue(observation.agentName) ?? "unknown";
 
-  const observeSpan = () => withObservedSpan(
-    `invoke_agent ${agentName}`,
-    compact({
-      "gen_ai.operation.name": "invoke_agent",
-      "gen_ai.agent.name": agentName,
-      "gen_ai.provider.name": boundedSpanValue(observation.provider),
-      "gen_ai.request.model": boundedSpanValue(observation.model),
-    }),
-    work,
-    options,
-  );
+  const observeSpan = () =>
+    withObservedSpan(
+      `invoke_agent ${agentName}`,
+      compact({
+        "gen_ai.operation.name": "invoke_agent",
+        "gen_ai.agent.name": agentName,
+        "gen_ai.provider.name": boundedSpanValue(observation.provider),
+        "gen_ai.request.model": boundedSpanValue(observation.model),
+      }),
+      work,
+      options,
+    );
 
   return observeGenAIOperation(
     agentDuration,
@@ -96,15 +97,16 @@ export async function observeAgentTool<T>(
 ): Promise<T> {
   const safeToolName = boundedSpanValue(toolName) ?? "unknown";
 
-  const observeSpan = () => withObservedSpan(
-    `execute_tool ${safeToolName}`,
-    {
-      "gen_ai.operation.name": "execute_tool",
-      "gen_ai.tool.name": safeToolName,
-    },
-    work,
-    options,
-  );
+  const observeSpan = () =>
+    withObservedSpan(
+      `execute_tool ${safeToolName}`,
+      {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.name": safeToolName,
+      },
+      work,
+      options,
+    );
 
   return observeGenAIOperation(
     toolDuration,
@@ -172,8 +174,8 @@ function compact(
   attributes: Record<string, string | undefined>,
 ): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(attributes).filter((entry): entry is [string, string] =>
-      entry[1] !== undefined
+    Object.entries(attributes).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );
 }

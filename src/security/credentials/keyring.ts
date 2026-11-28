@@ -15,7 +15,10 @@ export interface CredentialKeyring {
 
 // The keyring descriptor never contains key material. In particular, consumers cannot
 // obtain a reference to any retained secret through keyIds, hasKey, or object inspection.
-const privateKeys = new WeakMap<CredentialKeyring, ReadonlyMap<string, Uint8Array>>();
+const privateKeys = new WeakMap<
+  CredentialKeyring,
+  ReadonlyMap<string, Uint8Array>
+>();
 
 function invalidKeyring(): never {
   throw new CredentialSecurityError("INVALID_KEYRING");
@@ -58,7 +61,11 @@ function parseUniqueStringObject(raw: string): Map<string, string> {
   } catch {
     return invalidKeyring();
   }
-  if (decoded === null || typeof decoded !== "object" || Array.isArray(decoded)) {
+  if (
+    decoded === null ||
+    typeof decoded !== "object" ||
+    Array.isArray(decoded)
+  ) {
     return invalidKeyring();
   }
 
@@ -76,7 +83,8 @@ function parseUniqueStringObject(raw: string): Map<string, string> {
   while (index < raw.length) {
     const [key, afterKey] = readJsonString(raw, index);
     if (entries.has(key)) return invalidKeyring();
-    if (!KEY_ID_PATTERN.test(key) || RESERVED_KEY_IDS.has(key)) return invalidKeyring();
+    if (!KEY_ID_PATTERN.test(key) || RESERVED_KEY_IDS.has(key))
+      return invalidKeyring();
     index = afterKey;
     skipWhitespace();
     if (raw[index++] !== ":") return invalidKeyring();
@@ -97,8 +105,14 @@ function parseUniqueStringObject(raw: string): Map<string, string> {
 }
 
 /** Validate and retain canonical 32-byte AES key material without exposing the bytes. */
-export function parseCredentialKeyring(raw: string | undefined): CredentialKeyring {
-  if (typeof raw !== "string" || raw.trim().length === 0 || Buffer.byteLength(raw, "utf8") > MAX_CONFIG_BYTES) {
+export function parseCredentialKeyring(
+  raw: string | undefined,
+): CredentialKeyring {
+  if (
+    typeof raw !== "string" ||
+    raw.trim().length === 0 ||
+    Buffer.byteLength(raw, "utf8") > MAX_CONFIG_BYTES
+  ) {
     return invalidKeyring();
   }
 
@@ -123,7 +137,8 @@ export function parseCredentialKeyring(raw: string | undefined): CredentialKeyri
   const keyIds = Object.freeze([...keys.keys()].sort());
   const descriptor: CredentialKeyring = Object.freeze({
     keyIds,
-    hasKey: (keyId: string): boolean => typeof keyId === "string" && keys.has(keyId),
+    hasKey: (keyId: string): boolean =>
+      typeof keyId === "string" && keys.has(keyId),
   });
   privateKeys.set(descriptor, keys);
   return descriptor;
@@ -152,7 +167,10 @@ export function resolveActiveCredentialKey(
  * entrypoint. Return a defensive copy so an AEAD consumer cannot mutate the
  * retained key material (including after an encryption failure).
  */
-export function getCredentialKeyBytes(keyring: CredentialKeyring, keyId: string): Uint8Array {
+export function getCredentialKeyBytes(
+  keyring: CredentialKeyring,
+  keyId: string,
+): Uint8Array {
   const bytes = privateKeys.get(keyring)?.get(keyId);
   if (!bytes) throw new CredentialSecurityError("KEY_UNAVAILABLE");
   return Uint8Array.from(bytes);

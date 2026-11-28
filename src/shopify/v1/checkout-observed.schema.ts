@@ -20,4 +20,6 @@ export const CheckoutObservedPayloadSchema = z
   })
   .strict();
 
-export type CheckoutObservedPayload = z.infer<typeof CheckoutObservedPayloadSchema>;
+export type CheckoutObservedPayload = z.infer<
+  typeof CheckoutObservedPayloadSchema
+>;

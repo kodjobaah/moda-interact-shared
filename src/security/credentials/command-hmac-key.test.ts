@@ -13,20 +13,30 @@ const aesKey1 = Buffer.alloc(32, 0x42);
 const aesKey2 = Buffer.alloc(32, 0xac);
 const hmacBytes = Buffer.from(Array.from({ length: 32 }, (_, index) => index));
 const hmacBase64 = hmacBytes.toString("base64");
-const aesKeyring = parseCredentialKeyring(JSON.stringify({
-  "aes-1": aesKey1.toString("base64"),
-  "aes-2": aesKey2.toString("base64"),
-}));
+const aesKeyring = parseCredentialKeyring(
+  JSON.stringify({
+    "aes-1": aesKey1.toString("base64"),
+    "aes-2": aesKey2.toString("base64"),
+  }),
+);
 
-function assertInvalid(raw: unknown, keyring: CredentialKeyring = aesKeyring): void {
+function assertInvalid(
+  raw: unknown,
+  keyring: CredentialKeyring = aesKeyring,
+): void {
   assert.throws(
-    () => parseCommerceConnectionCommandHmacKey(raw as string | undefined, keyring),
+    () =>
+      parseCommerceConnectionCommandHmacKey(raw as string | undefined, keyring),
     (error: unknown) => {
       assert.ok(error instanceof CredentialSecurityError);
       assert.equal(error.code, "INVALID_COMMAND_HMAC_KEY");
       assert.equal(error.message, "Invalid command authentication key");
       assert.equal(error.cause, undefined);
-      for (const secret of [hmacBase64, aesKey1.toString("base64"), aesKey2.toString("base64")]) {
+      for (const secret of [
+        hmacBase64,
+        aesKey1.toString("base64"),
+        aesKey2.toString("base64"),
+      ]) {
         assert.equal(error.message.includes(secret), false);
       }
       return true;
@@ -47,15 +57,30 @@ test("known HMAC-SHA256 vector uses decoded bytes, not the Base64 string", () =>
   const key = parseCommerceConnectionCommandHmacKey(hmacBase64, aesKeyring);
   const message = "moda-interact-commerce-command-v1";
   const digest = createHmac("sha256", key).update(message).digest("hex");
-  assert.equal(digest, "57926584e7abfdcd6a89b42c983bc0f55cc0e567319d02d6a3d74ccaafa02cb1");
-  assert.notEqual(digest, createHmac("sha256", hmacBase64).update(message).digest("hex"));
+  assert.equal(
+    digest,
+    "57926584e7abfdcd6a89b42c983bc0f55cc0e567319d02d6a3d74ccaafa02cb1",
+  );
+  assert.notEqual(
+    digest,
+    createHmac("sha256", hmacBase64).update(message).digest("hex"),
+  );
 });
 
 test("rejects missing, blank, non-string, padded incorrectly and whitespace values", () => {
   for (const value of [
-    undefined, "", " ", null, 123, {}, [],
-    `${hmacBase64} `, ` ${hmacBase64}`, `${hmacBase64}\n`,
-    hmacBase64.slice(0, -1), `${hmacBase64}=`,
+    undefined,
+    "",
+    " ",
+    null,
+    123,
+    {},
+    [],
+    `${hmacBase64} `,
+    ` ${hmacBase64}`,
+    `${hmacBase64}\n`,
+    hmacBase64.slice(0, -1),
+    `${hmacBase64}=`,
   ]) {
     assertInvalid(value);
   }
@@ -102,6 +127,9 @@ test("rejects a forged or invalid keyring instead of bypassing AES key separatio
 test("returned HMAC key is independent of caller input and AES ring", () => {
   const bytes = parseCommerceConnectionCommandHmacKey(hmacBase64, aesKeyring);
   bytes.fill(0);
-  assert.deepEqual(parseCommerceConnectionCommandHmacKey(hmacBase64, aesKeyring), Uint8Array.from(hmacBytes));
+  assert.deepEqual(
+    parseCommerceConnectionCommandHmacKey(hmacBase64, aesKeyring),
+    Uint8Array.from(hmacBytes),
+  );
   assert.deepEqual(aesKeyring.keyIds, ["aes-1", "aes-2"]);
 });

@@ -10,5 +10,7 @@ const runtime = initNodeObservability({
 });
 
 if (!runtime.enabled) {
-  throw new Error(`observability preload failed: ${runtime.error ?? "disabled"}`);
+  throw new Error(
+    `observability preload failed: ${runtime.error ?? "disabled"}`,
+  );
 }

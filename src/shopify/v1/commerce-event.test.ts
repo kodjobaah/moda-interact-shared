@@ -84,7 +84,9 @@ test("parses a valid order.completed event", () => {
 });
 
 test("parses a valid order.completed event without a checkout token", () => {
-  const event = parseShopifyCommerceEvent(orderCompletedEventWithoutCheckoutToken());
+  const event = parseShopifyCommerceEvent(
+    orderCompletedEventWithoutCheckoutToken(),
+  );
   assert.equal(event.eventType, "order.completed");
   assert.equal(event.payload.checkoutToken, null);
 });
@@ -113,7 +115,10 @@ test("rejects unsupported schemaVersion", () => {
 });
 
 test("rejects unknown eventType", () => {
-  const invalid = { ...checkoutObservedEvent(), eventType: "checkout.abandoned" };
+  const invalid = {
+    ...checkoutObservedEvent(),
+    eventType: "checkout.abandoned",
+  };
   assert.throws(() => parseShopifyCommerceEvent(invalid));
 });
 
@@ -134,7 +139,10 @@ test("rejects floating-point money amounts", () => {
   const event = checkoutObservedEvent();
   const invalid = {
     ...event,
-    payload: { ...event.payload, total: { amount: 12.34, currencyCode: "USD" } },
+    payload: {
+      ...event.payload,
+      total: { amount: 12.34, currencyCode: "USD" },
+    },
   };
   assert.throws(() => parseShopifyCommerceEvent(invalid));
 });
@@ -143,7 +151,10 @@ test("rejects invalid currency codes", () => {
   const event = checkoutObservedEvent();
   const invalid = {
     ...event,
-    payload: { ...event.payload, total: { amount: "12.34", currencyCode: "us" } },
+    payload: {
+      ...event.payload,
+      total: { amount: "12.34", currencyCode: "us" },
+    },
   };
   assert.throws(() => parseShopifyCommerceEvent(invalid));
 });
@@ -169,13 +180,19 @@ test("enforces line-item limits", () => {
   };
   const invalid = {
     ...event,
-    payload: { ...event.payload, lineItems: Array.from({ length: 251 }, () => lineItem) },
+    payload: {
+      ...event.payload,
+      lineItems: Array.from({ length: 251 }, () => lineItem),
+    },
   };
   assert.throws(() => parseShopifyCommerceEvent(invalid));
 
   const valid = {
     ...event,
-    payload: { ...event.payload, lineItems: Array.from({ length: 250 }, () => lineItem) },
+    payload: {
+      ...event.payload,
+      lineItems: Array.from({ length: 250 }, () => lineItem),
+    },
   };
   assert.doesNotThrow(() => parseShopifyCommerceEvent(valid));
 });

@@ -1,13 +1,21 @@
-import type {RecoveryCompositeProfile} from "./composite-profile.js";
+import type { RecoveryCompositeProfile } from "./composite-profile.js";
 import type { ConversationProductImageBinding } from "./product-image.js";
 /** Pure immutable wrapper projections. Host-owned persistence and sending stay outside Shared. */
 export type WrapperSource = "AI" | "HUMAN";
 export type WrapperAudience = "SHARED" | WrapperSource;
 export type WrapperVariable =
-  | "customer.firstName" | "shop.name" | "shop.websiteUrl" | "checkout.url"
-  | "shopBrand.brandName" | "shopBrand.logoUrl" | "shopBrand.logoAltText"
-  | "shopBrand.logoWidth" | "shopBrand.logoHeight" | "shopBrand.squareLogoUrl"
-  | "shopBrand.squareLogoAltText" | "shopBrand.coverImageUrl";
+  | "customer.firstName"
+  | "shop.name"
+  | "shop.websiteUrl"
+  | "checkout.url"
+  | "shopBrand.brandName"
+  | "shopBrand.logoUrl"
+  | "shopBrand.logoAltText"
+  | "shopBrand.logoWidth"
+  | "shopBrand.logoHeight"
+  | "shopBrand.squareLogoUrl"
+  | "shopBrand.squareLogoAltText"
+  | "shopBrand.coverImageUrl";
 
 export type PreparedToken =
   | Readonly<{ kind: "text"; value: string }>
@@ -25,7 +33,10 @@ export type PreparedWrapper = Readonly<{
   header: readonly PreparedToken[];
   body: readonly PreparedToken[];
   footer: readonly PreparedToken[];
-  conditionals: readonly Readonly<{ when: "checkout.available"; tokens: readonly PreparedToken[] }>[];
+  conditionals: readonly Readonly<{
+    when: "checkout.available";
+    tokens: readonly PreparedToken[];
+  }>[];
 }>;
 
 export type VerifiedWrapperContext = Readonly<{
@@ -68,7 +79,16 @@ export type WrapperSlot = Readonly<{
 }>;
 
 export type WrapperRefusal =
-  | "INVALID_INPUT" | "INVALID_LANGUAGE" | "CONVERSATION_UNAVAILABLE" | "TENANT_MISMATCH"
-  | "NOT_CONFIGURED" | "DEFINITION_UNAVAILABLE" | "LOCALE_UNAVAILABLE"
-  | "PREPARED_MISSING" | "PREPARED_INVALID" | "VARIABLE_UNAVAILABLE"
-  | "ALREADY_WRAPPED" | "OUTPUT_TOO_LONG" | "REPLAY_MISMATCH";
+  | "INVALID_INPUT"
+  | "INVALID_LANGUAGE"
+  | "CONVERSATION_UNAVAILABLE"
+  | "TENANT_MISMATCH"
+  | "NOT_CONFIGURED"
+  | "DEFINITION_UNAVAILABLE"
+  | "LOCALE_UNAVAILABLE"
+  | "PREPARED_MISSING"
+  | "PREPARED_INVALID"
+  | "VARIABLE_UNAVAILABLE"
+  | "ALREADY_WRAPPED"
+  | "OUTPUT_TOO_LONG"
+  | "REPLAY_MISMATCH";

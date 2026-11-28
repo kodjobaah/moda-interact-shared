@@ -28,7 +28,9 @@ test("canonicalises valid BCP-47 language tags without an application allowlist"
 
 test("resolves only supported Moda configuration locales", () => {
   assert.deepEqual(
-    MODA_SUPPORTED_LANGUAGE_TAGS.map((tag) => resolveModaConfigurationLocale(tag)),
+    MODA_SUPPORTED_LANGUAGE_TAGS.map((tag) =>
+      resolveModaConfigurationLocale(tag),
+    ),
     [...MODA_SUPPORTED_LANGUAGE_TAGS],
   );
   for (const tag of MODA_SUPPORTED_LANGUAGE_TAGS) {
@@ -61,7 +63,11 @@ test("resolves only supported Moda configuration locales", () => {
   ];
 
   for (const [input, expected] of cases) {
-    assert.equal(resolveModaConfigurationLocale(input), expected, String(input));
+    assert.equal(
+      resolveModaConfigurationLocale(input),
+      expected,
+      String(input),
+    );
   }
 });
 
@@ -74,7 +80,17 @@ test("normalises independent country and currency standards", () => {
   assert.equal(normalizeCountryCode("AX"), "AX");
   assert.equal(normalizeCurrencyCode("gbp"), "GBP");
   assert.equal(normalizeCurrencyCode("eur"), "EUR");
-  for (const countryCode of ["ZZ", "EU", "UN", "EZ", "XA", "XB", "QO", "UK", "XK"]) {
+  for (const countryCode of [
+    "ZZ",
+    "EU",
+    "UN",
+    "EZ",
+    "XA",
+    "XB",
+    "QO",
+    "UK",
+    "XK",
+  ]) {
     assert.throws(() => normalizeCountryCode(countryCode));
   }
   assert.throws(() => normalizeCurrencyCode("US"));
@@ -98,34 +114,41 @@ test("validates nullable international context without inferring fields", () => 
   assert.equal(context.languageTag, "fr-FR");
   assert.equal(context.countryCode, "CH");
   assert.equal(context.currencyCode, "CHF");
-  assert.deepEqual(InternationalContextSchema.parse({
-    languageTag: null,
-    languageSource: null,
-    countryCode: "GB",
-    currencyCode: "GBP",
-    timeZone: null,
-  }), {
-    languageTag: null,
-    languageSource: null,
-    countryCode: "GB",
-    currencyCode: "GBP",
-    timeZone: null,
-  });
-  assert.doesNotThrow(() => InternationalContextSchema.parse({
-    languageTag: "en-GB",
-    languageSource: "shopify",
-    countryCode: "CH",
-    currencyCode: "EUR",
-    timeZone: "Europe/Zurich",
-  }));
-  assert.throws(() => InternationalContextSchema.parse({
-    languageTag: "en-GB",
-    languageSource: "shopify",
-    countryCode: "GB",
-    currencyCode: "GBP",
-    timeZone: "Europe/London",
-    providerLanguageCode: "en_US",
-  }));
+  assert.deepEqual(
+    InternationalContextSchema.parse({
+      languageTag: null,
+      languageSource: null,
+      countryCode: "GB",
+      currencyCode: "GBP",
+      timeZone: null,
+    }),
+    {
+      languageTag: null,
+      languageSource: null,
+      countryCode: "GB",
+      currencyCode: "GBP",
+      timeZone: null,
+    },
+  );
+  assert.doesNotThrow(() =>
+    InternationalContextSchema.parse({
+      languageTag: "en-GB",
+      languageSource: "shopify",
+      countryCode: "CH",
+      currencyCode: "EUR",
+      timeZone: "Europe/Zurich",
+    }),
+  );
+  assert.throws(() =>
+    InternationalContextSchema.parse({
+      languageTag: "en-GB",
+      languageSource: "shopify",
+      countryCode: "GB",
+      currencyCode: "GBP",
+      timeZone: "Europe/London",
+      providerLanguageCode: "en_US",
+    }),
+  );
 });
 
 test("merges only supplied context fields with explicit override precedence", () => {
@@ -156,7 +179,10 @@ test("merges only supplied context fields with explicit override precedence", ()
 test("exports canonical code schemas for direct consumer validation", () => {
   assert.equal(CountryCodeSchema.parse("fr"), "FR");
   assert.equal(CurrencyCodeSchema.parse("brl"), "BRL");
-  assert.equal(TimeZoneIdSchema.parse("America/Sao_Paulo"), "America/Sao_Paulo");
+  assert.equal(
+    TimeZoneIdSchema.parse("America/Sao_Paulo"),
+    "America/Sao_Paulo",
+  );
 });
 
 test("formats ICU interpolation, plural, select, and ordinal messages", () => {
@@ -181,7 +207,8 @@ test("uses CLDR Czech one, few, and other plural categories", () => {
   const runtime = createInternationalizationRuntime({
     locale: "cs-CZ",
     catalogue: {
-      items: "{count, plural, one {# položka} few {# položky} other {# položek}}",
+      items:
+        "{count, plural, one {# položka} few {# položky} other {# položek}}",
     },
   });
 
@@ -198,7 +225,10 @@ test("keeps locale, currency, date-time, and direction independent", () => {
   });
 
   assert.match(runtime.formatMoney(1234.5, "EUR"), /1.?234,50/);
-  const authoritativeUsd = runtime.formatMoney(10, "USD", { currency: "EUR", style: "decimal" });
+  const authoritativeUsd = runtime.formatMoney(10, "USD", {
+    currency: "EUR",
+    style: "decimal",
+  });
   assert.match(authoritativeUsd, /\$/);
   assert.doesNotMatch(authoritativeUsd, /€/);
   assert.match(runtime.formatPercent(0.25), /25/);
@@ -219,25 +249,38 @@ test("uses current and legacy direction APIs, then deterministic fallback", () =
   }
 
   try {
-    Object.defineProperty(Intl, "Locale", { configurable: true, value: FallbackLocale });
+    Object.defineProperty(Intl, "Locale", {
+      configurable: true,
+      value: FallbackLocale,
+    });
     assert.equal(resolveLocaleDirection("ar"), "rtl");
     assert.equal(resolveLocaleDirection("he"), "rtl");
     assert.equal(resolveLocaleDirection("fa"), "rtl");
     assert.equal(resolveLocaleDirection("ur"), "rtl");
     assert.equal(resolveLocaleDirection("en"), "ltr");
   } finally {
-    Object.defineProperty(Intl, "Locale", { configurable: true, value: originalLocale });
+    Object.defineProperty(Intl, "Locale", {
+      configurable: true,
+      value: originalLocale,
+    });
   }
 });
 
 test("validates required complete catalogues and malformed ICU messages", () => {
-  assert.doesNotThrow(() => validateIcuCatalogue(
-    { welcome: "Welcome, {name}" },
-    ["welcome"],
-    { locale: "cs-CZ" },
-  ));
-  assert.throws(() => validateIcuCatalogue({}, ["welcome"]), /missing required keys/);
-  assert.throws(() => validateIcuCatalogue({ welcome: "{name, plural, one {x}" }, ["welcome"]), /Invalid ICU message/);
+  assert.doesNotThrow(() =>
+    validateIcuCatalogue({ welcome: "Welcome, {name}" }, ["welcome"], {
+      locale: "cs-CZ",
+    }),
+  );
+  assert.throws(
+    () => validateIcuCatalogue({}, ["welcome"]),
+    /missing required keys/,
+  );
+  assert.throws(
+    () =>
+      validateIcuCatalogue({ welcome: "{name, plural, one {x}" }, ["welcome"]),
+    /Invalid ICU message/,
+  );
 });
 
 test("uses an explicit fallback catalogue only when the primary catalogue lacks a key", () => {

@@ -67,9 +67,10 @@ function normalizeMappedException(
     return undefined;
   }
 
-  const code = typeof exception.code === "number"
-    ? exception.code
-    : boundedExceptionField(exception.code);
+  const code =
+    typeof exception.code === "number"
+      ? exception.code
+      : boundedExceptionField(exception.code);
   const message = boundedExceptionField(exception.message);
   const name = boundedExceptionField(exception.name);
   const stack = boundedExceptionField(exception.stack);

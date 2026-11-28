@@ -228,7 +228,10 @@ test("v2 checkout.created round-trips the cart-correlation marker pair exactly",
   });
 
   assert.ok(isCheckoutCreatedEventV2(event));
-  assert.equal(event.payload.cartCorrelationMarker, VALID_CART_CORRELATION_MARKER);
+  assert.equal(
+    event.payload.cartCorrelationMarker,
+    VALID_CART_CORRELATION_MARKER,
+  );
   assert.equal(event.payload.cartCorrelationMarkerStatus, "PRESENT");
 });
 

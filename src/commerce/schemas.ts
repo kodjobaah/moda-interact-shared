@@ -1,5 +1,13 @@
-import { CommerceProductDescriptionSchema, CommerceProductAttributesSchema, normalizeCommerceProductDescriptionField, normalizeCommerceProductAttributes } from "./product-facts.js";
-export { CommerceProductDescriptionSchema, CommerceProductAttributesSchema } from "./product-facts.js";
+import {
+  CommerceProductDescriptionSchema,
+  CommerceProductAttributesSchema,
+  normalizeCommerceProductDescriptionField,
+  normalizeCommerceProductAttributes,
+} from "./product-facts.js";
+export {
+  CommerceProductDescriptionSchema,
+  CommerceProductAttributesSchema,
+} from "./product-facts.js";
 import { z } from "zod";
 import { validRange } from "semver";
 import {
@@ -13,8 +21,18 @@ import {
   distinct,
   boundedJson,
 } from "./primitives";
-import { CommercePurposeProfileSchema, GrantedToolsSchema, PublishedToolDescriptorSchema, CommerceBuiltInToolDescriptorSchema, isBuiltInTool, type PublishedGrantedTool } from "./definitions";
-import { isTrustedCommerceBuiltInDescriptor, isTrustedCommerceBuiltInGrant } from "./built-in-tools";
+import {
+  CommercePurposeProfileSchema,
+  GrantedToolsSchema,
+  PublishedToolDescriptorSchema,
+  CommerceBuiltInToolDescriptorSchema,
+  isBuiltInTool,
+  type PublishedGrantedTool,
+} from "./definitions";
+import {
+  isTrustedCommerceBuiltInDescriptor,
+  isTrustedCommerceBuiltInGrant,
+} from "./built-in-tools";
 import { CommerceResponseContractSchema } from "./response";
 import { canonicalJson, jsonBytes } from "./canonical-json";
 export const CommerceTurnIdentitySchema = z.strictObject({
@@ -32,10 +50,7 @@ export const CommerceConversationGrantSchema = z
     conversationId: ID,
     initialInboundVersion: z.number().int().positive(),
     releaseId: ID,
-    selectedCapabilityKeys: z
-      .array(ID)
-      .max(32)
-      .refine(distinct),
+    selectedCapabilityKeys: z.array(ID).max(32).refine(distinct),
     purposeProfile: CommercePurposeProfileSchema.optional(),
     grantedTools: GrantedToolsSchema,
     runnerVersion: SemverSchema,
@@ -43,7 +58,20 @@ export const CommerceConversationGrantSchema = z
     expiresAt: DateSchema.nullable(),
   })
   .superRefine((v, c) => {
-    if (v.purposeProfile && (v.purposeProfile.releaseId !== v.releaseId || v.purposeProfile.capabilities.some(member => !v.grantedTools.some(tool => !isBuiltInTool(tool) && tool.toolId === member.toolId && tool.toolRevisionId === member.revisionId && tool.toolName === member.name))))
+    if (
+      v.purposeProfile &&
+      (v.purposeProfile.releaseId !== v.releaseId ||
+        v.purposeProfile.capabilities.some(
+          (member) =>
+            !v.grantedTools.some(
+              (tool) =>
+                !isBuiltInTool(tool) &&
+                tool.toolId === member.toolId &&
+                tool.toolRevisionId === member.revisionId &&
+                tool.toolName === member.name,
+            ),
+        ))
+    )
       c.addIssue({ code: "custom", message: "Purpose profile grant mismatch" });
     if (v.expiresAt && Date.parse(v.expiresAt) <= Date.parse(v.createdAt))
       c.addIssue({ code: "custom", message: "Invalid grant retention date" });
@@ -51,7 +79,9 @@ export const CommerceConversationGrantSchema = z
       jsonBytes(v.grantedTools) > 65536 ||
       jsonBytes(v.selectedCapabilityKeys) > 8192 ||
       v.grantedTools.some((t) =>
-        isBuiltInTool(t) ? !isTrustedCommerceBuiltInGrant(t) : t.capabilityKeys.some((k) => !v.selectedCapabilityKeys.includes(k)),
+        isBuiltInTool(t)
+          ? !isTrustedCommerceBuiltInGrant(t)
+          : t.capabilityKeys.some((k) => !v.selectedCapabilityKeys.includes(k)),
       )
     )
       c.addIssue({ code: "custom", message: "Unselected grant provenance" });
@@ -88,7 +118,10 @@ export const CommerceManifestSchema = z
       )
       .max(32),
     selectedCapabilityKeys: z.array(ID).max(32).refine(distinct),
-    builtInTools: z.array(CommerceBuiltInToolDescriptorSchema).max(2).default([]),
+    builtInTools: z
+      .array(CommerceBuiltInToolDescriptorSchema)
+      .max(2)
+      .default([]),
     purposeProfile: CommercePurposeProfileSchema.optional(),
     grantedTools: GrantedToolsSchema,
     responseContract: CommerceResponseContractSchema,
@@ -97,11 +130,32 @@ export const CommerceManifestSchema = z
   .superRefine((v, c) => {
     if (jsonBytes(v) > 262144)
       c.addIssue({ code: "custom", message: "Manifest exceeds output limit" });
-    if (v.purposeProfile && (v.purposeProfile.releaseId !== v.releaseId || v.purposeProfile.capabilities.some(member => !v.capabilities.some(capability => capability.capabilityId === member.capabilityId && capability.toolDescriptor.toolId === member.toolId && capability.toolDescriptor.toolRevisionId === member.revisionId && capability.toolDescriptor.name === member.name && canonicalJson(capability.toolDescriptor.inputSchema) === canonicalJson(member.inputSchema)))))
-      c.addIssue({ code: "custom", message: "Purpose profile release membership mismatch" });
+    if (
+      v.purposeProfile &&
+      (v.purposeProfile.releaseId !== v.releaseId ||
+        v.purposeProfile.capabilities.some(
+          (member) =>
+            !v.capabilities.some(
+              (capability) =>
+                capability.capabilityId === member.capabilityId &&
+                capability.toolDescriptor.toolId === member.toolId &&
+                capability.toolDescriptor.toolRevisionId ===
+                  member.revisionId &&
+                capability.toolDescriptor.name === member.name &&
+                canonicalJson(capability.toolDescriptor.inputSchema) ===
+                  canonicalJson(member.inputSchema),
+            ),
+        ))
+    )
+      c.addIssue({
+        code: "custom",
+        message: "Purpose profile release membership mismatch",
+      });
     const keys = v.capabilities.map((x) => x.key);
     const capabilityIds = v.capabilities.map((x) => x.capabilityId);
-    const representedFeatures = [...new Set(v.capabilities.map((x) => x.featureId))];
+    const representedFeatures = [
+      ...new Set(v.capabilities.map((x) => x.featureId)),
+    ];
     const behaviourFeatureIds = v.featureBehaviours.map((x) => x.featureId);
     if (
       !distinct(keys) ||
@@ -111,7 +165,8 @@ export const CommerceManifestSchema = z
         (x, i) => i > 0 && x.position <= v.capabilities[i - 1].position,
       ) ||
       !distinct(behaviourFeatureIds) ||
-      JSON.stringify(representedFeatures) !== JSON.stringify(behaviourFeatureIds)
+      JSON.stringify(representedFeatures) !==
+        JSON.stringify(behaviourFeatureIds)
     )
       c.addIssue({
         code: "custom",
@@ -146,12 +201,18 @@ export const CommerceManifestSchema = z
     }
     if (
       union.size + v.builtInTools.length !== v.grantedTools.length ||
-      !distinct(v.builtInTools.map(tool => tool.name)) ||
-      v.builtInTools.some(tool => !isTrustedCommerceBuiltInDescriptor(tool)) ||
+      !distinct(v.builtInTools.map((tool) => tool.name)) ||
+      v.builtInTools.some(
+        (tool) => !isTrustedCommerceBuiltInDescriptor(tool),
+      ) ||
       v.grantedTools.some((t) => {
-        if (isBuiltInTool(t)) return !v.builtInTools.some(descriptor =>
-          descriptor.name === t.toolName && descriptor.definitionVersion === t.definitionVersion &&
-          isTrustedCommerceBuiltInGrant(t));
+        if (isBuiltInTool(t))
+          return !v.builtInTools.some(
+            (descriptor) =>
+              descriptor.name === t.toolName &&
+              descriptor.definitionVersion === t.definitionVersion &&
+              isTrustedCommerceBuiltInGrant(t),
+          );
         const expected = union.get(t.toolId)?.tool;
         return (
           !expected ||
@@ -241,50 +302,155 @@ export const CommerceProductSaleEvidenceSchema = z.strictObject({
   salePrice: MoneySchema.nullable(),
   observedAt: DateSchema,
 });
-export type CommerceProductSaleEvidence =
-  z.infer<typeof CommerceProductSaleEvidenceSchema>;
+export type CommerceProductSaleEvidence = z.infer<
+  typeof CommerceProductSaleEvidenceSchema
+>;
 
-const optionLabel = z.string().transform(value => value.replace(/[\r\n\t]+/g, " ").trim()).pipe(z.string().min(1).max(128).refine(value => !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(value)));
+const optionLabel = z
+  .string()
+  .transform((value) => value.replace(/[\r\n\t]+/g, " ").trim())
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .max(128)
+      .refine((value) => !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(value)),
+  );
 /** Provider facts are bounded by omission, never by truncating factual labels. */
-export function normalizeCommerceProductOptions(raw: unknown): {status:"AVAILABLE"|"NOT_PROVIDED"|"PARTIAL";items:Array<{name:string;values:string[];usedForVariants:boolean|null}>} {
-  if(raw === undefined || raw === null) return {status:"NOT_PROVIDED",items:[]};
-  const source=raw as {status?:unknown;items?:unknown};
-  if(!Array.isArray(source.items)) return {status:"PARTIAL",items:[]};
-  let partial=!["AVAILABLE","NOT_PROVIDED"].includes(String(source.status)) || source.items.length>16 || (source.status === "NOT_PROVIDED" && source.items.length>0);
-  const items:Array<{name:string;values:string[];usedForVariants:boolean|null}>=[];
-  const names=new Set<string>();
-  for(const value of source.items.slice(0,16)) {
-    if(!value||typeof value!=="object") {partial=true;continue;}
-    const item=value as {name?:unknown;values?:unknown;usedForVariants?:unknown};const name=optionLabel.safeParse(item.name);
-    if(!name.success||!Array.isArray(item.values)) {partial=true;continue;}
-    if(names.has(name.data))continue; names.add(name.data);
-    const values:string[]=[]; if(item.values.length>64)partial=true;
-    for(const rawValue of item.values.slice(0,64)) {const parsed=optionLabel.safeParse(rawValue);if(!parsed.success){if(!(typeof rawValue==="string"&&rawValue.trim()===""))partial=true;continue;}if(!values.includes(parsed.data))values.push(parsed.data);}
-    if(item.usedForVariants!==null&&typeof item.usedForVariants!=="boolean")partial=true;
-    items.push({name:name.data,values,usedForVariants:typeof item.usedForVariants==="boolean"?item.usedForVariants:null});
+export function normalizeCommerceProductOptions(raw: unknown): {
+  status: "AVAILABLE" | "NOT_PROVIDED" | "PARTIAL";
+  items: Array<{
+    name: string;
+    values: string[];
+    usedForVariants: boolean | null;
+  }>;
+} {
+  if (raw === undefined || raw === null)
+    return { status: "NOT_PROVIDED", items: [] };
+  const source = raw as { status?: unknown; items?: unknown };
+  if (!Array.isArray(source.items)) return { status: "PARTIAL", items: [] };
+  let partial =
+    !["AVAILABLE", "NOT_PROVIDED"].includes(String(source.status)) ||
+    source.items.length > 16 ||
+    (source.status === "NOT_PROVIDED" && source.items.length > 0);
+  const items: Array<{
+    name: string;
+    values: string[];
+    usedForVariants: boolean | null;
+  }> = [];
+  const names = new Set<string>();
+  for (const value of source.items.slice(0, 16)) {
+    if (!value || typeof value !== "object") {
+      partial = true;
+      continue;
+    }
+    const item = value as {
+      name?: unknown;
+      values?: unknown;
+      usedForVariants?: unknown;
+    };
+    const name = optionLabel.safeParse(item.name);
+    if (!name.success || !Array.isArray(item.values)) {
+      partial = true;
+      continue;
+    }
+    if (names.has(name.data)) continue;
+    names.add(name.data);
+    const values: string[] = [];
+    if (item.values.length > 64) partial = true;
+    for (const rawValue of item.values.slice(0, 64)) {
+      const parsed = optionLabel.safeParse(rawValue);
+      if (!parsed.success) {
+        if (!(typeof rawValue === "string" && rawValue.trim() === ""))
+          partial = true;
+        continue;
+      }
+      if (!values.includes(parsed.data)) values.push(parsed.data);
+    }
+    if (
+      item.usedForVariants !== null &&
+      typeof item.usedForVariants !== "boolean"
+    )
+      partial = true;
+    items.push({
+      name: name.data,
+      values,
+      usedForVariants:
+        typeof item.usedForVariants === "boolean" ? item.usedForVariants : null,
+    });
   }
-  return {status:partial?"PARTIAL":items.length?"AVAILABLE":"NOT_PROVIDED",items};
+  return {
+    status: partial ? "PARTIAL" : items.length ? "AVAILABLE" : "NOT_PROVIDED",
+    items,
+  };
 }
-export const CommerceProductOptionsSchema = z.preprocess(normalizeCommerceProductOptions,z.strictObject({
-  status: z.enum(["AVAILABLE", "NOT_PROVIDED", "PARTIAL"]),
-  items: z.array(z.strictObject({ name: optionLabel, values: z.array(optionLabel).max(64), usedForVariants: z.boolean().nullable() })).max(16),
-}));
-export function normalizeCommerceProductSelectedOptions(raw:unknown):Array<{name:string;value:string}> {
-  if(!Array.isArray(raw))return [];
-  const result:Array<{name:string;value:string}>=[];
-  for(const entry of raw.slice(0,16)){if(!entry||typeof entry!=="object")continue;const item=entry as {name?:unknown;value?:unknown};const name=optionLabel.safeParse(item.name),value=optionLabel.safeParse(item.value);if(name.success&&value.success&&!result.some(e=>e.name===name.data&&e.value===value.data))result.push({name:name.data,value:value.data});}return result;
+export const CommerceProductOptionsSchema = z.preprocess(
+  normalizeCommerceProductOptions,
+  z.strictObject({
+    status: z.enum(["AVAILABLE", "NOT_PROVIDED", "PARTIAL"]),
+    items: z
+      .array(
+        z.strictObject({
+          name: optionLabel,
+          values: z.array(optionLabel).max(64),
+          usedForVariants: z.boolean().nullable(),
+        }),
+      )
+      .max(16),
+  }),
+);
+export function normalizeCommerceProductSelectedOptions(
+  raw: unknown,
+): Array<{ name: string; value: string }> {
+  if (!Array.isArray(raw)) return [];
+  const result: Array<{ name: string; value: string }> = [];
+  for (const entry of raw.slice(0, 16)) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as { name?: unknown; value?: unknown };
+    const name = optionLabel.safeParse(item.name),
+      value = optionLabel.safeParse(item.value);
+    if (
+      name.success &&
+      value.success &&
+      !result.some((e) => e.name === name.data && e.value === value.data)
+    )
+      result.push({ name: name.data, value: value.data });
+  }
+  return result;
 }
-export const CommerceProductSelectedOptionsSchema = z.preprocess(normalizeCommerceProductSelectedOptions,z.array(z.strictObject({name: optionLabel, value: optionLabel})).max(16));
-export const CommerceProductStockSchema = z.discriminatedUnion('status', [
- z.strictObject({status:z.literal('KNOWN'),quantity:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),scope:z.enum(['PRODUCT','VARIANT'])}),
- z.strictObject({status:z.literal('NOT_TRACKED')}),z.strictObject({status:z.literal('UNAVAILABLE')})
+export const CommerceProductSelectedOptionsSchema = z.preprocess(
+  normalizeCommerceProductSelectedOptions,
+  z.array(z.strictObject({ name: optionLabel, value: optionLabel })).max(16),
+);
+export const CommerceProductStockSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("KNOWN"),
+    quantity: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    scope: z.enum(["PRODUCT", "VARIANT"]),
+  }),
+  z.strictObject({ status: z.literal("NOT_TRACKED") }),
+  z.strictObject({ status: z.literal("UNAVAILABLE") }),
 ]);
 export type CommerceProductStock = z.infer<typeof CommerceProductStockSchema>;
-export function normalizeCommerceStockQuantity(value:unknown):number|null { return typeof value==='number'&&Number.isSafeInteger(value)?Math.max(0,value):null; }
+export function normalizeCommerceStockQuantity(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value)
+    ? Math.max(0, value)
+    : null;
+}
 export const CommerceProductSchema = z.strictObject({
   stock: CommerceProductStockSchema.optional(),
-  description: z.preprocess(normalizeCommerceProductDescriptionField, CommerceProductDescriptionSchema).optional(),
-  attributes: z.preprocess(normalizeCommerceProductAttributes, CommerceProductAttributesSchema).optional(),
+  description: z
+    .preprocess(
+      normalizeCommerceProductDescriptionField,
+      CommerceProductDescriptionSchema,
+    )
+    .optional(),
+  attributes: z
+    .preprocess(
+      normalizeCommerceProductAttributes,
+      CommerceProductAttributesSchema,
+    )
+    .optional(),
   options: CommerceProductOptionsSchema.optional(),
   selectedOptions: CommerceProductSelectedOptionsSchema.optional(),
   productId: ID,
@@ -312,16 +478,34 @@ export const CommerceProductSchema = z.strictObject({
 export type CommerceProduct = z.infer<typeof CommerceProductSchema>;
 // Discount outputs own their UTC wire syntax; general DateSchema remains unchanged.
 // The final lookahead requires absolute end-of-input (unlike JavaScript's $).
-const discountUtcPattern = /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.[0-9]+)?Z(?![\s\S])/;
-const CommerceDiscountDateTimeSchema = z.string().regex(discountUtcPattern).refine(value => {
-  const match = discountUtcPattern.exec(value);
-  if (!match) return false;
-  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return false;
-  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return day >= 1 && day <= daysInMonth[month - 1];
-}, "Expected a valid UTC discount timestamp with seconds");
+const discountUtcPattern =
+  /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.[0-9]+)?Z(?![\s\S])/;
+const CommerceDiscountDateTimeSchema = z
+  .string()
+  .regex(discountUtcPattern)
+  .refine((value) => {
+    const match = discountUtcPattern.exec(value);
+    if (!match) return false;
+    const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+    if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59)
+      return false;
+    const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const daysInMonth = [
+      31,
+      leapYear ? 29 : 28,
+      31,
+      30,
+      31,
+      30,
+      31,
+      31,
+      30,
+      31,
+      30,
+      31,
+    ];
+    return day >= 1 && day <= daysInMonth[month - 1];
+  }, "Expected a valid UTC discount timestamp with seconds");
 
 export const CommerceOfferSchema = z
   .strictObject({
@@ -342,15 +526,23 @@ export const CommerceOfferSchema = z
       (v.method !== "AUTOMATIC" || v.code === null),
   );
 export const CommerceDiscountCombinationFactsSchema = z.strictObject({
-  discountClasses: z.array(z.enum(["ORDER", "PRODUCT", "SHIPPING"])).max(3).nullable(),
+  discountClasses: z
+    .array(z.enum(["ORDER", "PRODUCT", "SHIPPING"]))
+    .max(3)
+    .nullable(),
   shopifyPlus: z.boolean().nullable(),
-  combinesWith: z.strictObject({
-    orderDiscounts: z.boolean().nullable(),
-    productDiscounts: z.boolean().nullable(),
-    shippingDiscounts: z.boolean().nullable(),
-  }).nullable(),
+  combinesWith: z
+    .strictObject({
+      orderDiscounts: z.boolean().nullable(),
+      productDiscounts: z.boolean().nullable(),
+      shippingDiscounts: z.boolean().nullable(),
+    })
+    .nullable(),
   discountTags: z.array(z.string().min(1).max(128)).max(64).nullable(),
-  allowedSameLineProductTags: z.array(z.string().min(1).max(128)).max(64).nullable(),
+  allowedSameLineProductTags: z
+    .array(z.string().min(1).max(128))
+    .max(64)
+    .nullable(),
 });
 export type CommerceDiscountCombinationFacts = z.infer<
   typeof CommerceDiscountCombinationFactsSchema
@@ -502,7 +694,9 @@ export const CommerceToolResultSchema = commerceToolResultSchema(
 );
 export type CommerceToolResult = z.infer<typeof CommerceToolResultSchema>;
 const wireId = z.string().min(1).max(128);
-const taxonomySource = z.enum(["SHOPIFY_STANDARD_PRODUCT_TAXONOMY"]).meta({maxLength: 33});
+const taxonomySource = z
+  .enum(["SHOPIFY_STANDARD_PRODUCT_TAXONOMY"])
+  .meta({ maxLength: 33 });
 export const CommerceCategoryCandidateSchema = z.strictObject({
   categoryId: wireId,
   name: z.string().min(1).max(512),
@@ -512,10 +706,12 @@ export const CommerceCategoryCandidateSchema = z.strictObject({
   ancestorIds: z.array(wireId).max(32),
   distance: z.number().min(0).max(2),
 });
-export type CommerceCategoryCandidate = z.infer<typeof CommerceCategoryCandidateSchema>;
+export type CommerceCategoryCandidate = z.infer<
+  typeof CommerceCategoryCandidateSchema
+>;
 export const CommerceCategoryResolutionSchema = z.union([
   z.strictObject({
-    outcome: z.enum(["CANDIDATES", "NO_CANDIDATES"]).meta({maxLength: 13}),
+    outcome: z.enum(["CANDIDATES", "NO_CANDIDATES"]).meta({ maxLength: 13 }),
     generationId: wireId,
     source: taxonomySource,
     taxonomyVersion: z.string().min(1).max(64),
@@ -523,85 +719,148 @@ export const CommerceCategoryResolutionSchema = z.union([
     candidates: z.array(CommerceCategoryCandidateSchema).max(10),
   }),
   z.strictObject({
-    outcome: z.enum(["UNAVAILABLE"]).meta({maxLength: 11}),
-    reasonCode: z.enum(["NOT_READY", "TEMPORARY_UNAVAILABLE"]).meta({maxLength: 21}),
+    outcome: z.enum(["UNAVAILABLE"]).meta({ maxLength: 11 }),
+    reasonCode: z
+      .enum(["NOT_READY", "TEMPORARY_UNAVAILABLE"])
+      .meta({ maxLength: 21 }),
   }),
 ]);
-export type CommerceCategoryResolution = z.infer<typeof CommerceCategoryResolutionSchema>;
+export type CommerceCategoryResolution = z.infer<
+  typeof CommerceCategoryResolutionSchema
+>;
 export const CommerceOptionalLookupUnavailableSchema = z.strictObject({
-  outcome: z.enum(["UNAVAILABLE"]).meta({maxLength: 11}),
-  reasonCode: z.enum(["TEMPORARY_UNAVAILABLE"]).meta({maxLength: 21}),
+  outcome: z.enum(["UNAVAILABLE"]).meta({ maxLength: 11 }),
+  reasonCode: z.enum(["TEMPORARY_UNAVAILABLE"]).meta({ maxLength: 21 }),
 });
-export type CommerceOptionalLookupUnavailable = z.infer<typeof CommerceOptionalLookupUnavailableSchema>;
+export type CommerceOptionalLookupUnavailable = z.infer<
+  typeof CommerceOptionalLookupUnavailableSchema
+>;
 export const CommerceProductRecommendationSelectionSchema = z.strictObject({
-  productRecommendationVersion: z.enum(["1"]).meta({maxLength: 1}).optional(),
-  productRecommendations: z.array(z.strictObject({
-    scope: z.enum(["PRODUCT_ONLY", "ADD_TO_BASKET", "REPLACE_BASKET_LINE"]).meta({maxLength: 19}),
-    basketLineId: wireId.nullable(),
-    productId: wireId,
-    variantId: wireId.nullable(),
-    quantity: z.number().int().min(1).max(99),
-    promotionKind: z.enum(["NONE", "NATIVE_SALE", "DISCOUNT"]).meta({maxLength: 11}),
-    offerIds: z.array(wireId).max(3),
-  })).min(1).max(3).optional(),
+  productRecommendationVersion: z.enum(["1"]).meta({ maxLength: 1 }).optional(),
+  productRecommendations: z
+    .array(
+      z.strictObject({
+        scope: z
+          .enum(["PRODUCT_ONLY", "ADD_TO_BASKET", "REPLACE_BASKET_LINE"])
+          .meta({ maxLength: 19 }),
+        basketLineId: wireId.nullable(),
+        productId: wireId,
+        variantId: wireId.nullable(),
+        quantity: z.number().int().min(1).max(99),
+        promotionKind: z
+          .enum(["NONE", "NATIVE_SALE", "DISCOUNT"])
+          .meta({ maxLength: 11 }),
+        offerIds: z.array(wireId).max(3),
+      }),
+    )
+    .min(1)
+    .max(3)
+    .optional(),
 });
-export type CommerceProductRecommendationSelection = z.infer<typeof CommerceProductRecommendationSelectionSchema>;
-export const CommerceResponseDispositionSchema = z.enum([
-  "STANDARD", "OUT_OF_SCOPE_REDIRECT", "SHIPPING_INFORMATION_UNVERIFIED", "PRODUCT_OPTIONS", "PRODUCT_DETAILS",
-]).meta({maxLength: 31});
-export type CommerceResponseDisposition = z.infer<typeof CommerceResponseDispositionSchema>;
+export type CommerceProductRecommendationSelection = z.infer<
+  typeof CommerceProductRecommendationSelectionSchema
+>;
+export const CommerceResponseDispositionSchema = z
+  .enum([
+    "STANDARD",
+    "OUT_OF_SCOPE_REDIRECT",
+    "SHIPPING_INFORMATION_UNVERIFIED",
+    "PRODUCT_OPTIONS",
+    "PRODUCT_DETAILS",
+  ])
+  .meta({ maxLength: 31 });
+export type CommerceResponseDisposition = z.infer<
+  typeof CommerceResponseDispositionSchema
+>;
 export const CommerceAnswerPresentationSelectionSchema = z.strictObject({
-  productOptionSelections: z.array(z.strictObject({productId: wireId, variantId: wireId.nullable()})).max(3).optional(),
-  productDetailSelections: z.array(z.strictObject({productId: wireId, variantId: wireId.nullable()})).max(3).refine(
-    selections => new Set(selections.map(selection => JSON.stringify([selection.productId, selection.variantId]))).size === selections.length,
-    "Duplicate product detail selection",
-  ).optional(),
+  productOptionSelections: z
+    .array(z.strictObject({ productId: wireId, variantId: wireId.nullable() }))
+    .max(3)
+    .optional(),
+  productDetailSelections: z
+    .array(z.strictObject({ productId: wireId, variantId: wireId.nullable() }))
+    .max(3)
+    .refine(
+      (selections) =>
+        new Set(
+          selections.map((selection) =>
+            JSON.stringify([selection.productId, selection.variantId]),
+          ),
+        ).size === selections.length,
+      "Duplicate product detail selection",
+    )
+    .optional(),
   responseDisposition: CommerceResponseDispositionSchema.optional(),
-  shippingInformationSelection: z.strictObject({
-    productId: wireId.nullable(),
-    variantId: wireId.nullable(),
-  }).optional(),
+  shippingInformationSelection: z
+    .strictObject({
+      productId: wireId.nullable(),
+      variantId: wireId.nullable(),
+    })
+    .optional(),
 });
-export type CommerceAnswerPresentationSelection = z.infer<typeof CommerceAnswerPresentationSelectionSchema>;
+export type CommerceAnswerPresentationSelection = z.infer<
+  typeof CommerceAnswerPresentationSelectionSchema
+>;
 export const CommerceShippingInformationInputSchema = z.strictObject({
   productId: wireId.nullable().default(null),
   variantId: wireId.nullable().default(null),
 });
-export type CommerceShippingInformationInput = z.infer<typeof CommerceShippingInformationInputSchema>;
+export type CommerceShippingInformationInput = z.infer<
+  typeof CommerceShippingInformationInputSchema
+>;
 // Relationships, current-shop ownership and policy UTF-8 budgets belong to the adapter.
 export const CommerceShippingInformationSchema = z.strictObject({
-  provider: z.enum(["SHOPIFY", "WOOCOMMERCE"]).meta({maxLength: 11}),
+  provider: z.enum(["SHOPIFY", "WOOCOMMERCE"]).meta({ maxLength: 11 }),
   observedAt: DateSchema,
   product: z.strictObject({
-    status: z.enum(["NOT_REQUESTED", "VARIANT_REQUIRED", "AVAILABLE"]).meta({maxLength: 16}),
+    status: z
+      .enum(["NOT_REQUESTED", "VARIANT_REQUIRED", "AVAILABLE"])
+      .meta({ maxLength: 16 }),
     productId: wireId.nullable(),
     variantId: wireId.nullable(),
     requiresShipping: z.boolean().nullable(),
     virtual: z.boolean().nullable(),
-    weight: z.strictObject({
-      value: z.number().min(0),
-      unit: z.enum(["GRAMS", "KILOGRAMS", "OUNCES", "POUNDS"]).meta({maxLength: 9}).nullable(),
-    }).nullable(),
-    dimensions: z.strictObject({
-      length: z.number().min(0).nullable(),
-      width: z.number().min(0).nullable(),
-      height: z.number().min(0).nullable(),
-      unit: z.string().min(1).max(16).nullable(),
-    }).nullable(),
+    weight: z
+      .strictObject({
+        value: z.number().min(0),
+        unit: z
+          .enum(["GRAMS", "KILOGRAMS", "OUNCES", "POUNDS"])
+          .meta({ maxLength: 9 })
+          .nullable(),
+      })
+      .nullable(),
+    dimensions: z
+      .strictObject({
+        length: z.number().min(0).nullable(),
+        width: z.number().min(0).nullable(),
+        height: z.number().min(0).nullable(),
+        unit: z.string().min(1).max(16).nullable(),
+      })
+      .nullable(),
     shippingClassId: wireId.nullable(),
     shippingClassSlug: z.string().min(1).max(512).nullable(),
   }),
   policy: z.strictObject({
-    status: z.enum(["AVAILABLE", "NOT_CONFIGURED", "SCOPE_NOT_GRANTED", "UNSUPPORTED"]).meta({maxLength: 17}),
-    trust: z.enum(["UNTRUSTED_REFERENCE"]).meta({maxLength: 19}),
+    status: z
+      .enum(["AVAILABLE", "NOT_CONFIGURED", "SCOPE_NOT_GRANTED", "UNSUPPORTED"])
+      .meta({ maxLength: 17 }),
+    trust: z.enum(["UNTRUSTED_REFERENCE"]).meta({ maxLength: 19 }),
     title: z.string().min(1).max(512).nullable(),
-    bodyStatus: z.enum(["AVAILABLE", "EMPTY", "TOO_LARGE", "NOT_AVAILABLE"]).meta({maxLength: 13}),
+    bodyStatus: z
+      .enum(["AVAILABLE", "EMPTY", "TOO_LARGE", "NOT_AVAILABLE"])
+      .meta({ maxLength: 13 }),
     bodyHtml: z.string().min(1).max(8000).nullable(),
-    url: z.url({protocol: /^https$/}).min(1).max(2048).nullable(),
+    url: z
+      .url({ protocol: /^https$/ })
+      .min(1)
+      .max(2048)
+      .nullable(),
     updatedAt: DateSchema.nullable(),
   }),
 });
-export type CommerceShippingInformation = z.infer<typeof CommerceShippingInformationSchema>;
+export type CommerceShippingInformation = z.infer<
+  typeof CommerceShippingInformationSchema
+>;
 const limit = z.number().int().min(1).max(3).default(3);
 export const CommerceToolInputs = {
   commerce_resolve_product_categories: z.strictObject({
@@ -612,11 +871,18 @@ export const CommerceToolInputs = {
   commerce_get_basket: z.strictObject({}),
   commerce_search_products: z.strictObject({
     query: z.string().min(1).max(200).nullable().default(null),
-    category: z.strictObject({
-      system: z.enum(["SHOPIFY_STANDARD_PRODUCT_TAXONOMY", "WOOCOMMERCE_PRODUCT_CATEGORY"]).meta({maxLength: 33}),
-      id: wireId,
-      taxonomyVersion: z.string().min(1).max(64).nullable(),
-    }).optional(),
+    category: z
+      .strictObject({
+        system: z
+          .enum([
+            "SHOPIFY_STANDARD_PRODUCT_TAXONOMY",
+            "WOOCOMMERCE_PRODUCT_CATEGORY",
+          ])
+          .meta({ maxLength: 33 }),
+        id: wireId,
+        taxonomyVersion: z.string().min(1).max(64).nullable(),
+      })
+      .optional(),
     browse: z.boolean().default(false),
     maximumPrice: MoneySchema.optional(),
     availableOnly: z.boolean().default(true),
@@ -663,15 +929,21 @@ export const CommerceToolOutputs = {
   commerce_get_product: z.strictObject({
     product: CommerceProductSchema.nullable(),
   }),
-  commerce_get_discount_options: z.union([CommerceOptionalLookupUnavailableSchema, z.strictObject({
-    mode: z.enum(["NONE", "FIXED", "AI_BEST_APPLICABLE"]),
-    offers: z.array(CommerceOfferSchema).max(50),
-    truncated: z.boolean(),
-    cursor: z.string().max(2048).nullable().optional(),
-  })]),
-  commerce_get_discount_details: z.union([CommerceOptionalLookupUnavailableSchema, z.strictObject({
-    details: CommerceDiscountDetailsSchema.nullable(),
-  })]),
+  commerce_get_discount_options: z.union([
+    CommerceOptionalLookupUnavailableSchema,
+    z.strictObject({
+      mode: z.enum(["NONE", "FIXED", "AI_BEST_APPLICABLE"]),
+      offers: z.array(CommerceOfferSchema).max(50),
+      truncated: z.boolean(),
+      cursor: z.string().max(2048).nullable().optional(),
+    }),
+  ]),
+  commerce_get_discount_details: z.union([
+    CommerceOptionalLookupUnavailableSchema,
+    z.strictObject({
+      details: CommerceDiscountDetailsSchema.nullable(),
+    }),
+  ]),
   commerce_evaluate_discount: CommerceEvidenceSchema,
   commerce_find_qualifying_products: alternatives,
   commerce_find_similar_products: alternatives,
@@ -680,11 +952,19 @@ export const CommerceToolOutputs = {
 export function commerceStoreHostname(value: string): string | null {
   try {
     if (!value || /[\\\s]/u.test(value)) return null;
-    const url = new URL(value.includes('://') ? value : `https://${value}`);
-    return url.protocol === 'https:' && !url.username && !url.password && !url.port
-      && url.pathname === '/' && !url.search && !url.hash
-      ? url.hostname.toLowerCase() : null;
-  } catch { return null; }
+    const url = new URL(value.includes("://") ? value : `https://${value}`);
+    return url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      url.pathname === "/" &&
+      !url.search &&
+      !url.hash
+      ? url.hostname.toLowerCase()
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export function productBelongsToDomain(
@@ -693,11 +973,13 @@ export function productBelongsToDomain(
 ) {
   try {
     return (
-      product.url === null || (commerceStoreHostname(verifiedDomain) !== null
-        && new URL(product.url).protocol === 'https:'
-        && !new URL(product.url).username && !new URL(product.url).password
-        && !new URL(product.url).port
-        && new URL(product.url).hostname === commerceStoreHostname(verifiedDomain))
+      product.url === null ||
+      (commerceStoreHostname(verifiedDomain) !== null &&
+        new URL(product.url).protocol === "https:" &&
+        !new URL(product.url).username &&
+        !new URL(product.url).password &&
+        !new URL(product.url).port &&
+        new URL(product.url).hostname === commerceStoreHostname(verifiedDomain))
     );
   } catch {
     return false;

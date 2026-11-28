@@ -29,7 +29,10 @@ test("each logical work type has a distinct deterministic identity", () => {
     createTranslationBatchSubmitJobId(batchId),
     createTranslationBatchResultsJobId(batchId),
   );
-  assert.equal(createTranslationReconcileJobId(), createTranslationReconcileJobId("periodic"));
+  assert.equal(
+    createTranslationReconcileJobId(),
+    createTranslationReconcileJobId("periodic"),
+  );
   for (const jobId of [
     createTranslationBatchSubmitJobId(batchId),
     createTranslationBatchResultsJobId(batchId),

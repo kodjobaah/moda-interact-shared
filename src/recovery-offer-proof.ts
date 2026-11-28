@@ -17,8 +17,9 @@ export const RecoveryDiscountTargetSchema = z.discriminatedUnion("kind", [
     variantId: IdSchema.nullable(),
   }),
 ]);
-export type RecoveryDiscountTarget =
-  z.infer<typeof RecoveryDiscountTargetSchema>;
+export type RecoveryDiscountTarget = z.infer<
+  typeof RecoveryDiscountTargetSchema
+>;
 
 const RecoveryProofIdentityShape = {
   schemaVersion: z.literal(1),
@@ -34,8 +35,9 @@ const RecoveryProofIdentityShape = {
 export const RecoveryDiscountProofRequestSchema = z.strictObject({
   ...RecoveryProofIdentityShape,
 });
-export type RecoveryDiscountProofRequest =
-  z.infer<typeof RecoveryDiscountProofRequestSchema>;
+export type RecoveryDiscountProofRequest = z.infer<
+  typeof RecoveryDiscountProofRequestSchema
+>;
 
 export const RecoveryEligibleDiscountProofSchema = z.strictObject({
   ...RecoveryProofIdentityShape,
@@ -53,9 +55,7 @@ export const RecoveryEligibleDiscountProofSchema = z.strictObject({
 export const RecoveryNonEligibleDiscountProofSchema = z.strictObject({
   ...RecoveryProofIdentityShape,
   checkedAt: DateSchema,
-  outcome: z.enum([
-    "ineligible", "unsupported", "unavailable", "stale",
-  ]),
+  outcome: z.enum(["ineligible", "unsupported", "unavailable", "stale"]),
   reasonCodes: z.array(z.string()),
 });
 
@@ -63,5 +63,6 @@ export const RecoveryDiscountProofResultSchema = z.union([
   RecoveryEligibleDiscountProofSchema,
   RecoveryNonEligibleDiscountProofSchema,
 ]);
-export type RecoveryDiscountProofResult =
-  z.infer<typeof RecoveryDiscountProofResultSchema>;
+export type RecoveryDiscountProofResult = z.infer<
+  typeof RecoveryDiscountProofResultSchema
+>;

@@ -21,19 +21,21 @@ const ShopifyCommerceEventBaseSchema = z.object({
   orderingKey: z.string().min(1),
 });
 
-export const ShopifyCheckoutObservedEventSchema = ShopifyCommerceEventBaseSchema.extend({
-  eventType: z.literal(SHOPIFY_COMMERCE_EVENT_TYPES.CHECKOUT_OBSERVED),
-  payload: CheckoutObservedPayloadSchema,
-}).strict();
+export const ShopifyCheckoutObservedEventSchema =
+  ShopifyCommerceEventBaseSchema.extend({
+    eventType: z.literal(SHOPIFY_COMMERCE_EVENT_TYPES.CHECKOUT_OBSERVED),
+    payload: CheckoutObservedPayloadSchema,
+  }).strict();
 
 export type ShopifyCheckoutObservedEvent = z.infer<
   typeof ShopifyCheckoutObservedEventSchema
 >;
 
-export const ShopifyOrderCompletedEventSchema = ShopifyCommerceEventBaseSchema.extend({
-  eventType: z.literal(SHOPIFY_COMMERCE_EVENT_TYPES.ORDER_COMPLETED),
-  payload: OrderCompletedPayloadSchema,
-}).strict();
+export const ShopifyOrderCompletedEventSchema =
+  ShopifyCommerceEventBaseSchema.extend({
+    eventType: z.literal(SHOPIFY_COMMERCE_EVENT_TYPES.ORDER_COMPLETED),
+    payload: OrderCompletedPayloadSchema,
+  }).strict();
 
 export type ShopifyOrderCompletedEvent = z.infer<
   typeof ShopifyOrderCompletedEventSchema
@@ -47,7 +49,9 @@ export const ShopifyCommerceEventSchema = z.discriminatedUnion("eventType", [
 export type ShopifyCommerceEvent = z.infer<typeof ShopifyCommerceEventSchema>;
 export type ShopifyCommerceEventType = ShopifyCommerceEvent["eventType"];
 
-export function parseShopifyCommerceEvent(input: unknown): ShopifyCommerceEvent {
+export function parseShopifyCommerceEvent(
+  input: unknown,
+): ShopifyCommerceEvent {
   return ShopifyCommerceEventSchema.parse(input);
 }
 

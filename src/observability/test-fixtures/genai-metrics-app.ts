@@ -14,11 +14,8 @@ const reader = new PeriodicExportingMetricReader({
 const provider = new MeterProvider({ readers: [reader] });
 metrics.setGlobalMeterProvider(provider);
 
-const {
-  observeAgentInvocation,
-  observeAgentTool,
-  observeConversationTurn,
-} = await import("../genai.js");
+const { observeAgentInvocation, observeAgentTool, observeConversationTurn } =
+  await import("../genai.js");
 
 const sensitiveValue = "SECRET_GENAI_PAYLOAD";
 
@@ -31,27 +28,25 @@ for (let index = 0; index < 50; index += 1) {
     },
     async () => "done",
   );
-  await observeAgentTool(
-    `tool-${index}-${sensitiveValue}`,
-    async () => "done",
-  );
+  await observeAgentTool(`tool-${index}-${sensitiveValue}`, async () => "done");
 }
 
 await observeConversationTurn("whatsapp", async () => "done");
 
 for (const operation of [
-  () => observeAgentInvocation(
-    { agentName: `failed-agent-${sensitiveValue}` },
-    async () => Promise.reject(new Error("expected")),
-  ),
-  () => observeAgentTool(
-    `failed-tool-${sensitiveValue}`,
-    async () => Promise.reject(new Error("expected")),
-  ),
-  () => observeConversationTurn(
-    "other",
-    async () => Promise.reject(new Error("expected")),
-  ),
+  () =>
+    observeAgentInvocation(
+      { agentName: `failed-agent-${sensitiveValue}` },
+      async () => Promise.reject(new Error("expected")),
+    ),
+  () =>
+    observeAgentTool(`failed-tool-${sensitiveValue}`, async () =>
+      Promise.reject(new Error("expected")),
+    ),
+  () =>
+    observeConversationTurn("other", async () =>
+      Promise.reject(new Error("expected")),
+    ),
 ]) {
   try {
     await operation();
@@ -70,8 +65,8 @@ const collected = exporter.getMetrics().flatMap((resourceMetrics) =>
         attributes: point.attributes,
         value: point.value,
       })),
-    }))
-  )
+    })),
+  ),
 );
 
 console.log(`GENAI_METRICS ${JSON.stringify(collected)}`);

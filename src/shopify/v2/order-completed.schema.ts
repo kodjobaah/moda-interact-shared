@@ -9,4 +9,6 @@ export const OrderCompletedPayloadV2Schema = z
   })
   .strict();
 
-export type OrderCompletedPayloadV2 = z.infer<typeof OrderCompletedPayloadV2Schema>;
+export type OrderCompletedPayloadV2 = z.infer<
+  typeof OrderCompletedPayloadV2Schema
+>;

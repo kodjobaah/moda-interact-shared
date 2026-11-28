@@ -55,7 +55,10 @@ const expectedSemanticKeys = [
 ];
 
 test("preserves all semantic keys and existing ShopBrand media roles", () => {
-  assert.deepEqual(RecoveryTemplateSemanticKeySchema.options, expectedSemanticKeys);
+  assert.deepEqual(
+    RecoveryTemplateSemanticKeySchema.options,
+    expectedSemanticKeys,
+  );
   assert.deepEqual(RecoveryTemplateHeaderMediaRoleSchema.options, [
     "LOGO",
     "SQUARE_LOGO",
@@ -65,16 +68,28 @@ test("preserves all semantic keys and existing ShopBrand media roles", () => {
 });
 
 test("offer.codes is one body text semantic and is not a template button binding", () => {
-  assert.deepEqual(RecoveryTemplateTextBindingSchema.parse({ position: 4, variable: "offer.codes" }), {
-    position: 4,
-    variable: "offer.codes",
-  });
-  assert.equal(RecoveryTemplateSemanticKeySchema.safeParse(["offer.codes"]).success, false);
-  assert.equal(RecoveryTemplateUrlButtonBindingSchema.safeParse({
-    index: 0,
-    subType: "url",
-    variable: "offer.codes",
-  }).success, false);
+  assert.deepEqual(
+    RecoveryTemplateTextBindingSchema.parse({
+      position: 4,
+      variable: "offer.codes",
+    }),
+    {
+      position: 4,
+      variable: "offer.codes",
+    },
+  );
+  assert.equal(
+    RecoveryTemplateSemanticKeySchema.safeParse(["offer.codes"]).success,
+    false,
+  );
+  assert.equal(
+    RecoveryTemplateUrlButtonBindingSchema.safeParse({
+      index: 0,
+      subType: "url",
+      variable: "offer.codes",
+    }).success,
+    false,
+  );
 });
 
 test("parses the illustrative checkout and alternative-product projections", () => {
@@ -98,7 +113,10 @@ test("keeps promotion target and header media role optional for existing project
     RecoveryTemplateFrozenBindingsSchema.parse(existingProjection),
     existingProjection,
   );
-  assert.equal(RecoveryPromotionTargetSchema.safeParse(undefined).success, false);
+  assert.equal(
+    RecoveryPromotionTargetSchema.safeParse(undefined).success,
+    false,
+  );
 });
 
 test("rejects unknown keys, semantic variables, target values, and noninteger positions", () => {
@@ -155,7 +173,9 @@ test("does not enforce business pairings or validate checkout URL content", () =
   };
 
   assert.deepEqual(
-    RecoveryTemplateFrozenBindingsSchema.parse(structurallyValidBusinessMismatch),
+    RecoveryTemplateFrozenBindingsSchema.parse(
+      structurallyValidBusinessMismatch,
+    ),
     structurallyValidBusinessMismatch,
   );
   assert.equal(

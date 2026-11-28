@@ -31,7 +31,10 @@ test("GenAI metric suppression retains active nested spans", async () => {
   const tool = spanNamed(spans, "execute_tool search-products");
   assert.equal(agent.parentSpanId, turn.spanId);
   assert.equal(tool.parentSpanId, agent.spanId);
-  assert.deepEqual(spans.map((span) => span.status), [1, 1, 1]);
+  assert.deepEqual(
+    spans.map((span) => span.status),
+    [1, 1, 1],
+  );
 });
 
 function spanNamed(spans: Span[], name: string): Span {

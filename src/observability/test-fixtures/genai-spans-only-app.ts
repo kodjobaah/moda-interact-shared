@@ -30,11 +30,8 @@ const contextManager = new AsyncLocalStorageContextManager().enable();
 context.setGlobalContextManager(contextManager);
 trace.setGlobalTracerProvider(tracerProvider);
 
-const {
-  observeAgentInvocation,
-  observeAgentTool,
-  observeConversationTurn,
-} = await import("../genai.js");
+const { observeAgentInvocation, observeAgentTool, observeConversationTurn } =
+  await import("../genai.js");
 
 const controls = {
   recordMetrics: false,
@@ -46,22 +43,25 @@ const controls = {
 
 await observeConversationTurn(
   "whatsapp",
-  () => observeAgentInvocation(
-    { agentName: "commerce-agent", provider: "provider", model: "model" },
-    () => observeAgentTool("search-products", async () => "done", controls),
-    controls,
-  ),
+  () =>
+    observeAgentInvocation(
+      { agentName: "commerce-agent", provider: "provider", model: "model" },
+      () => observeAgentTool("search-products", async () => "done", controls),
+      controls,
+    ),
   controls,
 );
 
 await meterProvider.forceFlush();
 await tracerProvider.forceFlush();
 
-const metricNames = metricExporter.getMetrics().flatMap((resourceMetrics) =>
-  resourceMetrics.scopeMetrics.flatMap((scopeMetrics) =>
-    scopeMetrics.metrics.map((metric) => metric.descriptor.name)
-  )
-);
+const metricNames = metricExporter
+  .getMetrics()
+  .flatMap((resourceMetrics) =>
+    resourceMetrics.scopeMetrics.flatMap((scopeMetrics) =>
+      scopeMetrics.metrics.map((metric) => metric.descriptor.name),
+    ),
+  );
 const spans = spanExporter.getFinishedSpans().map((span) => ({
   name: span.name,
   spanId: span.spanContext().spanId,

@@ -4,7 +4,7 @@
     "kind": "supported",
     "appliedCouponCodes": ["save10", "freeship"],
     "lines": [
-      {"productId": "101", "quantity": 2},
+      { "productId": "101", "quantity": 2 },
       {
         "productId": "202",
         "variationId": "207",
@@ -37,12 +37,15 @@
       "kind": "supported",
       "appliedCouponCodes": ["save10", "freeship"],
       "lines": [
-        {"productId": "101", "quantity": 2},
+        { "productId": "101", "quantity": 2 },
         {
           "productId": "202",
           "variationId": "207",
           "quantity": 1,
-          "attributes": {"attribute_pa_color": "navy", "attribute_pa_size": "m"}
+          "attributes": {
+            "attribute_pa_color": "navy",
+            "attribute_pa_size": "m"
+          }
         }
       ]
     },
@@ -62,26 +65,37 @@
       "kind": "supported",
       "appliedCouponCodes": ["save10", "freeship"],
       "lines": [
-        {"productId": "101", "quantity": 2},
+        { "productId": "101", "quantity": 2 },
         {
           "productId": "202",
           "variationId": "207",
           "quantity": 1,
-          "attributes": {"attribute_pa_color": "navy", "attribute_pa_size": "m"}
+          "attributes": {
+            "attribute_pa_color": "navy",
+            "attribute_pa_size": "m"
+          }
         }
       ]
     },
     "outreachOffer": {
       "kind": "CHECKOUT_OFFERS",
       "offers": [
-        {"method": "CODE", "code": "SAVE10", "providerDiscountId": "woo:coupon:10"},
-        {"method": "CODE", "code": "SHIPFREE", "providerDiscountId": "woo:coupon:20"}
+        {
+          "method": "CODE",
+          "code": "SAVE10",
+          "providerDiscountId": "woo:coupon:10"
+        },
+        {
+          "method": "CODE",
+          "code": "SHIPFREE",
+          "providerDiscountId": "woo:coupon:20"
+        }
       ]
     }
   },
   "outreachOfferExamples": {
-    "none": {"kind": "NONE", "reason": "NO_CONFIRMED_OFFER"},
-    "unverifiable": {"kind": "NONE", "reason": "UNVERIFIABLE"},
+    "none": { "kind": "NONE", "reason": "NO_CONFIRMED_OFFER" },
+    "unverifiable": { "kind": "NONE", "reason": "UNVERIFIABLE" },
     "checkoutCode": {
       "kind": "CHECKOUT_CODE",
       "code": "EXTRA15",
@@ -94,10 +108,14 @@
     "checkoutOffersMixed": {
       "kind": "CHECKOUT_OFFERS",
       "offers": [
-        {"method": "CODE", "code": "SAVE10", "providerDiscountId": "woo:coupon:10"},
-        {"method": "AUTOMATIC", "providerDiscountId": "woo:discount:22"}
+        {
+          "method": "CODE",
+          "code": "SAVE10",
+          "providerDiscountId": "woo:coupon:10"
+        },
+        { "method": "AUTOMATIC", "providerDiscountId": "woo:discount:22" }
       ]
     },
-    "alternativeProduct": {"kind": "ALTERNATIVE_PRODUCT"}
+    "alternativeProduct": { "kind": "ALTERNATIVE_PRODUCT" }
   }
 }

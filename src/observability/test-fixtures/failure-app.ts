@@ -5,9 +5,9 @@ import { getNodeObservabilityRuntime } from "../node.js";
 const runtime = getNodeObservabilityRuntime();
 assert.equal(runtime?.enabled, true, "trace pipeline should remain enabled");
 
-const span = trace.getTracer("observability-failure-smoke").startSpan(
-  "failure-isolation.parent",
-);
+const span = trace
+  .getTracer("observability-failure-smoke")
+  .startSpan("failure-isolation.parent");
 span.end();
 
 await runtime.forceFlush();

@@ -13,11 +13,16 @@ import {
 } from "./selection";
 import { exampleManifest, exampleGrant, exampleTool } from "./fixtures";
 
-const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-const ok = (schema: { safeParse: (value: unknown) => { success: boolean } }, value: unknown) =>
-  assert.equal(schema.safeParse(value).success, true);
-const bad = (schema: { safeParse: (value: unknown) => { success: boolean } }, value: unknown) =>
-  assert.equal(schema.safeParse(value).success, false);
+const digest = (value: string) =>
+  createHash("sha256").update(value).digest("hex");
+const ok = (
+  schema: { safeParse: (value: unknown) => { success: boolean } },
+  value: unknown,
+) => assert.equal(schema.safeParse(value).success, true);
+const bad = (
+  schema: { safeParse: (value: unknown) => { success: boolean } },
+  value: unknown,
+) => assert.equal(schema.safeParse(value).success, false);
 
 test("direct Feature selection preserves plan/opt-in policy and permits no selected capabilities", () => {
   const fresh = {
@@ -27,16 +32,23 @@ test("direct Feature selection preserves plan/opt-in policy and permits no selec
     position: 0,
   };
   const featureFacts = {
-    features: [{
-      id: "new-feature",
-      active: true,
-      planMappingEnabled: true,
-      mode: "MERCHANT_OPT_IN" as const,
-      preferenceEnabled: true,
-    }],
+    features: [
+      {
+        id: "new-feature",
+        active: true,
+        planMappingEnabled: true,
+        mode: "MERCHANT_OPT_IN" as const,
+        preferenceEnabled: true,
+      },
+    ],
   };
-  assert.deepEqual(selectCapabilities([fresh], featureFacts), ["feature_product_read"]);
-  assert.deepEqual(selectCapabilities([{ ...fresh, enabled: false }], { features: [] }), []);
+  assert.deepEqual(selectCapabilities([fresh], featureFacts), [
+    "feature_product_read",
+  ]);
+  assert.deepEqual(
+    selectCapabilities([{ ...fresh, enabled: false }], { features: [] }),
+    [],
+  );
   assert.deepEqual(selectCapabilities([], { features: [] }), []);
   assert.deepEqual(
     selectCapabilities([fresh], {
@@ -115,5 +127,8 @@ test("direct Tool descriptors deduplicate provenance and conflicting association
     1,
   );
   bad(CommerceManifestSchema, { ...manifest, grantedTools: [] });
-  bad(CommerceManifestSchema, { ...manifest, selectedCapabilityKeys: ["other"] });
+  bad(CommerceManifestSchema, {
+    ...manifest,
+    selectedCapabilityKeys: ["other"],
+  });
 });

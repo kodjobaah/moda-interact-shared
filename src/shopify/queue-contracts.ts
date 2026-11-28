@@ -43,8 +43,12 @@ export const SHOPIFY_DISCOUNT_SYNC_WEBHOOK_TOPICS = [
   "discounts/redeemcode_removed",
 ] as const;
 
-export const ShopifyDiscountSyncReasonSchema = z.enum(SHOPIFY_DISCOUNT_SYNC_REASONS);
-export const ShopifyDiscountSyncWebhookTopicSchema = z.enum(SHOPIFY_DISCOUNT_SYNC_WEBHOOK_TOPICS);
+export const ShopifyDiscountSyncReasonSchema = z.enum(
+  SHOPIFY_DISCOUNT_SYNC_REASONS,
+);
+export const ShopifyDiscountSyncWebhookTopicSchema = z.enum(
+  SHOPIFY_DISCOUNT_SYNC_WEBHOOK_TOPICS,
+);
 
 export const ShopifyDiscountSyncJobSchema = z
   .object({
@@ -79,15 +83,20 @@ export const ShopifyDiscountSyncJobSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["webhookTopic"],
-          message: "webhookTopic must be null when reason is not DISCOUNT_WEBHOOK",
+          message:
+            "webhookTopic must be null when reason is not DISCOUNT_WEBHOOK",
         });
       }
     }
   });
 
-export type ShopifyDiscountSyncJob = z.infer<typeof ShopifyDiscountSyncJobSchema>;
+export type ShopifyDiscountSyncJob = z.infer<
+  typeof ShopifyDiscountSyncJobSchema
+>;
 
-export function parseShopifyDiscountSyncJob(input: unknown): ShopifyDiscountSyncJob {
+export function parseShopifyDiscountSyncJob(
+  input: unknown,
+): ShopifyDiscountSyncJob {
   return ShopifyDiscountSyncJobSchema.parse(input);
 }
 

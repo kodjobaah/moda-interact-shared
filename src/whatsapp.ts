@@ -53,7 +53,9 @@ export const NormalizedWhatsAppInboundMessageSchema = z
   })
   .strict();
 
-export type WhatsAppInboundContent = z.infer<typeof WhatsAppInboundContentSchema>;
+export type WhatsAppInboundContent = z.infer<
+  typeof WhatsAppInboundContentSchema
+>;
 export type NormalizedWhatsAppInboundMessage = z.infer<
   typeof NormalizedWhatsAppInboundMessageSchema
 >;

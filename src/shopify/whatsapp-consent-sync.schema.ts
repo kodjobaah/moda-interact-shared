@@ -22,8 +22,9 @@ export const ShopifyWhatsAppConsentSyncJobV1Schema = z
   })
   .strict();
 
-export type ShopifyWhatsAppConsentSyncJobV1 =
-  z.infer<typeof ShopifyWhatsAppConsentSyncJobV1Schema>;
+export type ShopifyWhatsAppConsentSyncJobV1 = z.infer<
+  typeof ShopifyWhatsAppConsentSyncJobV1Schema
+>;
 
 export function parseShopifyWhatsAppConsentSyncJobV1(
   input: unknown,

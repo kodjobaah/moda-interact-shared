@@ -18,9 +18,8 @@ for (const target of [nodeExport.import, nodeExport.types]) {
   );
 }
 
-const { createTranslationBatchSubmitJobId } = await import(
-  "@modainteract/moda-interact-shared/merchant-communications/node"
-);
+const { createTranslationBatchSubmitJobId } =
+  await import("@modainteract/moda-interact-shared/merchant-communications/node");
 const jobId = createTranslationBatchSubmitJobId("batch-validation");
 assert.match(jobId, /^translation-batch-submit-/);
 assert.equal(jobId.includes(":"), false);
@@ -40,4 +39,6 @@ for (const target of [nodeExport.import, nodeExport.types]) {
   );
 }
 
-console.log("merchant-communications node export and packed artifact validated");
+console.log(
+  "merchant-communications node export and packed artifact validated",
+);

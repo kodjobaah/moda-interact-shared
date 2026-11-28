@@ -5,23 +5,35 @@ export const WOO_RESTORE_RESOLVE_VERSION = "woo.restore.resolve.v1" as const;
 
 // Wire IDs remain strings because WordPress/PHP may emit IDs beyond JavaScript's
 // safe-integer range. WooCommerce validates their meaning.
-const WooPositiveDecimalIdSchema = z.string()
-  .min(1).max(20).regex(/^[1-9][0-9]*$/);
-const WooOpaqueRecoveryIdSchema = z.string()
-  .min(1).max(128).regex(/^[A-Za-z0-9][A-Za-z0-9._:~-]{0,127}$/);
-const WooNoControlTextSchema = (max: number) => z.string()
-  .min(1).max(max).regex(/^[^\p{Cc}]+$/u);
+const WooPositiveDecimalIdSchema = z
+  .string()
+  .min(1)
+  .max(20)
+  .regex(/^[1-9][0-9]*$/);
+const WooOpaqueRecoveryIdSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._:~-]{0,127}$/);
+const WooNoControlTextSchema = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .regex(/^[^\p{Cc}]+$/u);
 
 // This refinement enforces only the structural ten-property limit.
-const WooRestoreAttributesV1Schema = z.record(
-  WooNoControlTextSchema(80), WooNoControlTextSchema(200),
-).superRefine((value, ctx) => {
-  if (Object.keys(value).length > 10) {
-    ctx.addIssue({ code: "custom", message: "Too many attributes" });
-  }
-});
+const WooRestoreAttributesV1Schema = z
+  .record(WooNoControlTextSchema(80), WooNoControlTextSchema(200))
+  .superRefine((value, ctx) => {
+    if (Object.keys(value).length > 10) {
+      ctx.addIssue({ code: "custom", message: "Too many attributes" });
+    }
+  });
 
-const WooAppliedCouponCodesV1Schema = z.array(WooNoControlTextSchema(128)).max(10);
+const WooAppliedCouponCodesV1Schema = z
+  .array(WooNoControlTextSchema(128))
+  .max(10);
 
 export const WooCartRestoreLineV1Schema = z.strictObject({
   productId: WooPositiveDecimalIdSchema,
@@ -39,8 +51,9 @@ export const WooCartRestoreUnsupportedReasonV1Schema = z.enum([
   "COUPONS_UNAVAILABLE",
   "LIMIT_EXCEEDED",
 ]);
-export type WooCartRestoreUnsupportedReasonV1 =
-  z.infer<typeof WooCartRestoreUnsupportedReasonV1Schema>;
+export type WooCartRestoreUnsupportedReasonV1 = z.infer<
+  typeof WooCartRestoreUnsupportedReasonV1Schema
+>;
 
 export const WooCartRestoreSupportedSnapshotV1Schema = z.strictObject({
   schemaVersion: z.literal(WOO_CART_RESTORE_SNAPSHOT_VERSION),
@@ -48,8 +61,9 @@ export const WooCartRestoreSupportedSnapshotV1Schema = z.strictObject({
   appliedCouponCodes: WooAppliedCouponCodesV1Schema,
   lines: z.array(WooCartRestoreLineV1Schema).min(1).max(50),
 });
-export type WooCartRestoreSupportedSnapshotV1 =
-  z.infer<typeof WooCartRestoreSupportedSnapshotV1Schema>;
+export type WooCartRestoreSupportedSnapshotV1 = z.infer<
+  typeof WooCartRestoreSupportedSnapshotV1Schema
+>;
 
 export const WooCartRestoreUnsupportedSnapshotV1Schema = z.strictObject({
   schemaVersion: z.literal(WOO_CART_RESTORE_SNAPSHOT_VERSION),
@@ -57,29 +71,38 @@ export const WooCartRestoreUnsupportedSnapshotV1Schema = z.strictObject({
   reason: WooCartRestoreUnsupportedReasonV1Schema,
   appliedCouponCodes: WooAppliedCouponCodesV1Schema,
 });
-export type WooCartRestoreUnsupportedSnapshotV1 =
-  z.infer<typeof WooCartRestoreUnsupportedSnapshotV1Schema>;
+export type WooCartRestoreUnsupportedSnapshotV1 = z.infer<
+  typeof WooCartRestoreUnsupportedSnapshotV1Schema
+>;
 
 export const WooCartRestoreSnapshotV1Schema = z.discriminatedUnion("kind", [
   WooCartRestoreSupportedSnapshotV1Schema,
   WooCartRestoreUnsupportedSnapshotV1Schema,
 ]);
-export type WooCartRestoreSnapshotV1 = z.infer<typeof WooCartRestoreSnapshotV1Schema>;
+export type WooCartRestoreSnapshotV1 = z.infer<
+  typeof WooCartRestoreSnapshotV1Schema
+>;
 
 // Extension for API-001's canonical v1 checkout object; not a checkout event
 // identity, contact or phone-proof schema.
 export const WooCheckoutRestoreExtensionV1Schema = z.strictObject({
   restoration: WooCartRestoreSnapshotV1Schema.optional(),
 });
-export type WooCheckoutRestoreExtensionV1 =
-  z.infer<typeof WooCheckoutRestoreExtensionV1Schema>;
+export type WooCheckoutRestoreExtensionV1 = z.infer<
+  typeof WooCheckoutRestoreExtensionV1Schema
+>;
 
 export const WooRestoreResolveRequestV1Schema = z.strictObject({
   schemaVersion: z.literal(WOO_RESTORE_RESOLVE_VERSION),
   recoveryId: WooOpaqueRecoveryIdSchema,
-  token: z.string().length(43).regex(/^[A-Za-z0-9_-]{43}$/),
+  token: z
+    .string()
+    .length(43)
+    .regex(/^[A-Za-z0-9_-]{43}$/),
 });
-export type WooRestoreResolveRequestV1 = z.infer<typeof WooRestoreResolveRequestV1Schema>;
+export type WooRestoreResolveRequestV1 = z.infer<
+  typeof WooRestoreResolveRequestV1Schema
+>;
 
 // This describes a previously confirmed offer. Eligibility and provenance are
 // enforced by API-003, not by this wire-shape schema.
@@ -99,21 +122,28 @@ export const WooRestoreOutreachOfferV1Schema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("CHECKOUT_OFFERS"),
-    offers: z.array(z.discriminatedUnion("method", [
-      z.strictObject({
-        method: z.literal("CODE"),
-        code: WooNoControlTextSchema(128),
-        providerDiscountId: WooNoControlTextSchema(191),
-      }),
-      z.strictObject({
-        method: z.literal("AUTOMATIC"),
-        providerDiscountId: WooNoControlTextSchema(191),
-      }),
-    ])).min(2).max(3),
+    offers: z
+      .array(
+        z.discriminatedUnion("method", [
+          z.strictObject({
+            method: z.literal("CODE"),
+            code: WooNoControlTextSchema(128),
+            providerDiscountId: WooNoControlTextSchema(191),
+          }),
+          z.strictObject({
+            method: z.literal("AUTOMATIC"),
+            providerDiscountId: WooNoControlTextSchema(191),
+          }),
+        ]),
+      )
+      .min(2)
+      .max(3),
   }),
   z.strictObject({ kind: z.literal("ALTERNATIVE_PRODUCT") }),
 ]);
-export type WooRestoreOutreachOfferV1 = z.infer<typeof WooRestoreOutreachOfferV1Schema>;
+export type WooRestoreOutreachOfferV1 = z.infer<
+  typeof WooRestoreOutreachOfferV1Schema
+>;
 
 export const WooRestoreResolveResponseV1Schema = z.strictObject({
   schemaVersion: z.literal(WOO_RESTORE_RESOLVE_VERSION),
@@ -123,5 +153,6 @@ export const WooRestoreResolveResponseV1Schema = z.strictObject({
   snapshot: WooCartRestoreSupportedSnapshotV1Schema,
   outreachOffer: WooRestoreOutreachOfferV1Schema,
 });
-export type WooRestoreResolveResponseV1 =
-  z.infer<typeof WooRestoreResolveResponseV1Schema>;
+export type WooRestoreResolveResponseV1 = z.infer<
+  typeof WooRestoreResolveResponseV1Schema
+>;

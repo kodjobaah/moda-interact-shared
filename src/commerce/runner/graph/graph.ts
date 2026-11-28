@@ -40,15 +40,34 @@ export function createCommerceTurnGraph(execution: CommerceTurnGraphExecution) {
     .addNode("validateFinalResponse", validateFinalResponseNode(execution))
     .addEdge(START, "resolveAvailableTools")
     .addEdge("resolveAvailableTools", "invokeModel")
-    .addConditionalEdges("invokeModel", (state: CommerceTurnGraphStateValue) => {
-      if (!state.pendingStep) throw new RunnerFailure("INVALID_FINAL", { stage: "graph.execute", reasonCode: "MODEL_RESULT_MISSING" });
-      return routeModelStep(state.pendingStep,state.terminalToolNames,state.terminalProjection?(execution.prepared.finalizeTerminal?.batchMode??"equivalent"):undefined);
-    }, {
-      toolCalls: "executeToolCalls",
-      finalResponse: "validateFinalResponse",
-      textResponse: "validateFinalResponse",
-    })
+    .addConditionalEdges(
+      "invokeModel",
+      (state: CommerceTurnGraphStateValue) => {
+        if (!state.pendingStep)
+          throw new RunnerFailure("INVALID_FINAL", {
+            stage: "graph.execute",
+            reasonCode: "MODEL_RESULT_MISSING",
+          });
+        return routeModelStep(
+          state.pendingStep,
+          state.terminalToolNames,
+          state.terminalProjection
+            ? (execution.prepared.finalizeTerminal?.batchMode ?? "equivalent")
+            : undefined,
+        );
+      },
+      {
+        toolCalls: "executeToolCalls",
+        finalResponse: "validateFinalResponse",
+        textResponse: "validateFinalResponse",
+      },
+    )
     .addEdge("executeToolCalls", "resolveAvailableTools")
-    .addConditionalEdges("validateFinalResponse", (state: CommerceTurnGraphStateValue) => state.finalResult ? "complete" : "repair", { complete: END, repair: "resolveAvailableTools" })
+    .addConditionalEdges(
+      "validateFinalResponse",
+      (state: CommerceTurnGraphStateValue) =>
+        state.finalResult ? "complete" : "repair",
+      { complete: END, repair: "resolveAvailableTools" },
+    )
     .compile();
 }

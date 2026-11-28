@@ -142,7 +142,9 @@ export function createDockerRunner(dockerBinary = "docker"): DockerRunner {
 function parseMappedPort(output: string, serviceName: string): number {
   const match = output.match(/:(\d+)\s*$/m);
   if (!match) {
-    throw new Error(`Docker did not return a mapped ${serviceName} port: ${output}`);
+    throw new Error(
+      `Docker did not return a mapped ${serviceName} port: ${output}`,
+    );
   }
   return Number(match[1]);
 }
@@ -182,10 +184,13 @@ export class EphemeralPostgres {
     this.database = options.database ?? `moda_test_${suffix.slice(0, 12)}`;
     this.user = options.user ?? `moda_test_${suffix.slice(0, 12)}`;
     this.password = options.password ?? `test_${suffix}`;
-    this.containerName = options.containerName ?? `moda-test-postgres-${suffix}`;
-    this.startupTimeoutMs = options.startupTimeoutMs ?? DEFAULT_POSTGRES_STARTUP_TIMEOUT_MS;
+    this.containerName =
+      options.containerName ?? `moda-test-postgres-${suffix}`;
+    this.startupTimeoutMs =
+      options.startupTimeoutMs ?? DEFAULT_POSTGRES_STARTUP_TIMEOUT_MS;
     this.pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
-    this.runDocker = options.runDocker ?? createDockerRunner(options.dockerBinary);
+    this.runDocker =
+      options.runDocker ?? createDockerRunner(options.dockerBinary);
   }
 
   get databaseUrl(): string {
@@ -224,7 +229,11 @@ export class EphemeralPostgres {
         "0:5432",
         this.image,
       ]);
-      const portResult = await this.runDocker(["port", this.containerName, "5432/tcp"]);
+      const portResult = await this.runDocker([
+        "port",
+        this.containerName,
+        "5432/tcp",
+      ]);
       this.port = parseMappedPort(portResult.stdout, "PostgreSQL");
       await this.waitForReady();
       this.started = true;
@@ -254,11 +263,15 @@ export class EphemeralPostgres {
           this.database,
         ]);
         if (/accepting connections/i.test(result.stdout)) return;
-        lastError = new Error(`Unexpected PostgreSQL readiness response: ${result.stdout}`);
+        lastError = new Error(
+          `Unexpected PostgreSQL readiness response: ${result.stdout}`,
+        );
       } catch (error) {
         lastError = error;
       }
-      await sleep(Math.min(this.pollIntervalMs, Math.max(0, deadline - Date.now())));
+      await sleep(
+        Math.min(this.pollIntervalMs, Math.max(0, deadline - Date.now())),
+      );
     }
 
     throw new Error(
@@ -269,7 +282,12 @@ export class EphemeralPostgres {
   async cleanup(): Promise<void> {
     this.port = null;
     this.started = false;
-    await this.runDocker(["rm", "--force", "--volumes", this.containerName]).catch(() => undefined);
+    await this.runDocker([
+      "rm",
+      "--force",
+      "--volumes",
+      this.containerName,
+    ]).catch(() => undefined);
   }
 }
 
@@ -288,9 +306,11 @@ export class EphemeralRedis {
     this.image = options.image ?? DEFAULT_REDIS_IMAGE;
     this.host = options.host ?? DEFAULT_HOST;
     this.containerName = options.containerName ?? `moda-test-redis-${suffix}`;
-    this.startupTimeoutMs = options.startupTimeoutMs ?? DEFAULT_REDIS_STARTUP_TIMEOUT_MS;
+    this.startupTimeoutMs =
+      options.startupTimeoutMs ?? DEFAULT_REDIS_STARTUP_TIMEOUT_MS;
     this.pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
-    this.runDocker = options.runDocker ?? createDockerRunner(options.dockerBinary);
+    this.runDocker =
+      options.runDocker ?? createDockerRunner(options.dockerBinary);
   }
 
   get url(): string {
@@ -320,7 +340,11 @@ export class EphemeralRedis {
         "0:6379",
         this.image,
       ]);
-      const portResult = await this.runDocker(["port", this.containerName, "6379/tcp"]);
+      const portResult = await this.runDocker([
+        "port",
+        this.containerName,
+        "6379/tcp",
+      ]);
       this.port = parseMappedPort(portResult.stdout, "Redis");
       await this.waitForReady();
       this.started = true;
@@ -340,13 +364,22 @@ export class EphemeralRedis {
 
     while (Date.now() < deadline) {
       try {
-        const result = await this.runDocker(["exec", this.containerName, "redis-cli", "ping"]);
+        const result = await this.runDocker([
+          "exec",
+          this.containerName,
+          "redis-cli",
+          "ping",
+        ]);
         if (result.stdout === "PONG") return;
-        lastError = new Error(`Unexpected Redis readiness response: ${result.stdout}`);
+        lastError = new Error(
+          `Unexpected Redis readiness response: ${result.stdout}`,
+        );
       } catch (error) {
         lastError = error;
       }
-      await sleep(Math.min(this.pollIntervalMs, Math.max(0, deadline - Date.now())));
+      await sleep(
+        Math.min(this.pollIntervalMs, Math.max(0, deadline - Date.now())),
+      );
     }
 
     throw new Error(
@@ -357,11 +390,18 @@ export class EphemeralRedis {
   async cleanup(): Promise<void> {
     this.port = null;
     this.started = false;
-    await this.runDocker(["rm", "--force", "--volumes", this.containerName]).catch(() => undefined);
+    await this.runDocker([
+      "rm",
+      "--force",
+      "--volumes",
+      this.containerName,
+    ]).catch(() => undefined);
   }
 }
 
-export async function deployPrismaMigrations(options: MigrationDeployOptions): Promise<void> {
+export async function deployPrismaMigrations(
+  options: MigrationDeployOptions,
+): Promise<void> {
   const runCommand = options.runCommand ?? createCommandRunner();
   await runCommand(
     options.prismaBinary ?? "prisma",

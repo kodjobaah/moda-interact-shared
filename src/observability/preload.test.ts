@@ -24,7 +24,9 @@ test("preload exports HTTP, fetch, metrics, correlated logs, and Loki", async ()
     });
   });
 
-  await new Promise<void>((resolve) => receiver.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) =>
+    receiver.listen(0, "127.0.0.1", resolve),
+  );
   const address = receiver.address();
   assert.ok(address && typeof address === "object");
   const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -58,7 +60,7 @@ test("preload exports HTTP, fetch, metrics, correlated logs, and Loki", async ()
   );
 
   await new Promise<void>((resolve, reject) => {
-    receiver.close((error) => error ? reject(error) : resolve());
+    receiver.close((error) => (error ? reject(error) : resolve()));
   });
 
   assert.equal(childResult.code, 0, childResult.stderr);
@@ -74,10 +76,7 @@ test("preload exports HTTP, fetch, metrics, correlated logs, and Loki", async ()
   assert.ok(receivedPaths.has("/v1/traces"), "trace forceFlush missing");
   assert.ok(receivedPaths.has("/v1/metrics"), "metric forceFlush missing");
   assert.ok(receivedPaths.has("/v1/logs"), "OTel Log forceFlush missing");
-  assert.ok(
-    receivedPaths.has("/loki/api/v1/push"),
-    "Loki forceFlush missing",
-  );
+  assert.ok(receivedPaths.has("/loki/api/v1/push"), "Loki forceFlush missing");
 
   const tracePayload = combinedBody(requests, "/v1/traces");
   assert.match(tracePayload, /smoke\.parent/);
@@ -90,8 +89,9 @@ test("preload exports HTTP, fetch, metrics, correlated logs, and Loki", async ()
   assert.match(logPayload, /observability\.preload\.request/);
   assert.match(logPayload, new RegExp(result.correlatedTraceId));
 
-  const allPayloads = Buffer.concat(requests.map((request) => request.body))
-    .toString("utf8");
+  const allPayloads = Buffer.concat(
+    requests.map((request) => request.body),
+  ).toString("utf8");
   assert.doesNotMatch(allPayloads, /must-not-leak/);
 });
 
@@ -107,7 +107,9 @@ test("invalid metric configuration does not abort trace initialization", async (
     });
   });
 
-  await new Promise<void>((resolve) => receiver.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) =>
+    receiver.listen(0, "127.0.0.1", resolve),
+  );
   const address = receiver.address();
   assert.ok(address && typeof address === "object");
   const fixtureDirectory = fileURLToPath(
@@ -123,20 +125,22 @@ test("invalid metric configuration does not abort trace initialization", async (
       `${fixtureDirectory}failure-app.ts`,
     ],
     isolatedEnvironment({
-      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
-        `http://127.0.0.1:${address.port}/v1/traces`,
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `http://127.0.0.1:${address.port}/v1/traces`,
       OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "://invalid-metric-endpoint",
     }),
   );
 
   await new Promise<void>((resolve, reject) => {
-    receiver.close((error) => error ? reject(error) : resolve());
+    receiver.close((error) => (error ? reject(error) : resolve()));
   });
 
   assert.equal(childResult.code, 0, childResult.stderr);
   assert.match(childResult.stdout, /FAILURE_ISOLATION_OK/);
   assert.ok(requests.some((request) => request.path === "/v1/traces"));
-  assert.match(combinedBody(requests, "/v1/traces"), /failure-isolation\.parent/);
+  assert.match(
+    combinedBody(requests, "/v1/traces"),
+    /failure-isolation\.parent/,
+  );
 });
 
 test("unavailable exporters do not escape forceFlush or shutdown", async () => {
@@ -192,9 +196,7 @@ function spawnProcess(
   });
 }
 
-function isolatedEnvironment(
-  overrides: NodeJS.ProcessEnv,
-): NodeJS.ProcessEnv {
+function isolatedEnvironment(overrides: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return {
     ...process.env,
     OTEL_SDK_DISABLED: "false",

@@ -33,34 +33,68 @@ export const ToolNameSchema = z
   .string()
   .regex(/^[a-z][a-z0-9_]{0,127}$/)
   .refine((n) => n !== "finalResponse");
-export const CommerceExecutionPurposeSchema = z.literal("INITIAL_RECOVERY_OUTREACH");
-export const CommercePurposeProfileSchema = z.strictObject({
-  purpose: CommerceExecutionPurposeSchema,
-  featureId: IdSchema,
-  releaseId: IdSchema,
-  behaviourPrompt: z.string().refine(value => new TextEncoder().encode(value).length <= 32768),
-  capabilities: z.array(z.strictObject({
-    capabilityId: IdSchema, toolId: IdSchema, revisionId: IdSchema,
-    name: ToolNameSchema, position: z.number().int().nonnegative(),
-    inputSchema: InputSchemaSchema, outputSchema: CommercePurposeOutputSchemaSchema,
-  })).min(1, { message: "PROFILE_EMPTY" }).max(32),
-}).superRefine((profile, ctx) => {
-  const members = profile.capabilities;
-  if (!distinct(members.map(member => member.name)) || !distinct(members.map(member => member.capabilityId)) ||
-      members.some((member, index) => index > 0 && member.position <= members[index - 1].position))
-    ctx.addIssue({ code: "custom", message: "Invalid purpose profile membership/order" });
-}).transform(profile => {
-  const snapshot = structuredClone(profile);
-  const freeze = (value: unknown): void => {
-    if (value && typeof value === "object") { Object.values(value).forEach(freeze); Object.freeze(value); }
-  };
-  freeze(snapshot);
-  return snapshot;
-});
+export const CommerceExecutionPurposeSchema = z.literal(
+  "INITIAL_RECOVERY_OUTREACH",
+);
+export const CommercePurposeProfileSchema = z
+  .strictObject({
+    purpose: CommerceExecutionPurposeSchema,
+    featureId: IdSchema,
+    releaseId: IdSchema,
+    behaviourPrompt: z
+      .string()
+      .refine((value) => new TextEncoder().encode(value).length <= 32768),
+    capabilities: z
+      .array(
+        z.strictObject({
+          capabilityId: IdSchema,
+          toolId: IdSchema,
+          revisionId: IdSchema,
+          name: ToolNameSchema,
+          position: z.number().int().nonnegative(),
+          inputSchema: InputSchemaSchema,
+          outputSchema: CommercePurposeOutputSchemaSchema,
+        }),
+      )
+      .min(1, { message: "PROFILE_EMPTY" })
+      .max(32),
+  })
+  .superRefine((profile, ctx) => {
+    const members = profile.capabilities;
+    if (
+      !distinct(members.map((member) => member.name)) ||
+      !distinct(members.map((member) => member.capabilityId)) ||
+      members.some(
+        (member, index) =>
+          index > 0 && member.position <= members[index - 1].position,
+      )
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Invalid purpose profile membership/order",
+      });
+  })
+  .transform((profile) => {
+    const snapshot = structuredClone(profile);
+    const freeze = (value: unknown): void => {
+      if (value && typeof value === "object") {
+        Object.values(value).forEach(freeze);
+        Object.freeze(value);
+      }
+    };
+    freeze(snapshot);
+    return snapshot;
+  });
 /** New outreach callers must resolve a present validated snapshot; legacy conversation parsing remains optional. */
-export function requireCommercePurposeProfile(raw: unknown) { return CommercePurposeProfileSchema.parse(raw); }
-export type CommerceExecutionPurpose = z.infer<typeof CommerceExecutionPurposeSchema>;
-export type CommercePurposeProfile = z.infer<typeof CommercePurposeProfileSchema>;
+export function requireCommercePurposeProfile(raw: unknown) {
+  return CommercePurposeProfileSchema.parse(raw);
+}
+export type CommerceExecutionPurpose = z.infer<
+  typeof CommerceExecutionPurposeSchema
+>;
+export type CommercePurposeProfile = z.infer<
+  typeof CommercePurposeProfileSchema
+>;
 
 export const PublishedGrantedToolSchema = z.strictObject({
   toolId: IdSchema,
@@ -81,34 +115,55 @@ export const PublishedToolDescriptorSchema = z.strictObject({
   description: z.string().min(1).max(4096),
   inputSchema: InputSchemaSchema,
 });
-export const CommerceBuiltInToolNameSchema = z.enum([
-  "commerce_get_discount_options", "commerce_get_discount_details",
-]).meta({maxLength: 29});
+export const CommerceBuiltInToolNameSchema = z
+  .enum(["commerce_get_discount_options", "commerce_get_discount_details"])
+  .meta({ maxLength: 29 });
 export const CommerceBuiltInToolGrantSchema = z.strictObject({
-  kind: z.enum(["BUILT_IN"]).meta({maxLength: 8}),
+  kind: z.enum(["BUILT_IN"]).meta({ maxLength: 8 }),
   toolName: CommerceBuiltInToolNameSchema,
-  definitionVersion: z.enum(["2.0.0"]).meta({maxLength: 5}),
+  definitionVersion: z.enum(["2.0.0"]).meta({ maxLength: 5 }),
 });
 export const CommerceBuiltInToolDescriptorSchema = z.strictObject({
-  kind: z.enum(["BUILT_IN"]).meta({maxLength: 8}),
+  kind: z.enum(["BUILT_IN"]).meta({ maxLength: 8 }),
   name: CommerceBuiltInToolNameSchema,
-  definitionVersion: z.enum(["2.0.0"]).meta({maxLength: 5}),
+  definitionVersion: z.enum(["2.0.0"]).meta({ maxLength: 5 }),
   description: z.string().min(1).max(4096),
   inputSchema: InputSchemaSchema,
 });
 export type PublishedGrantedTool = z.infer<typeof PublishedGrantedToolSchema>;
-export type PublishedToolDescriptor = z.infer<typeof PublishedToolDescriptorSchema>;
-export type CommerceBuiltInToolGrant = z.infer<typeof CommerceBuiltInToolGrantSchema>;
-export type CommerceBuiltInToolDescriptor = z.infer<typeof CommerceBuiltInToolDescriptorSchema>;
-export const GrantedToolSchema = z.union([PublishedGrantedToolSchema, CommerceBuiltInToolGrantSchema]);
-export const ToolDescriptorSchema = z.union([PublishedToolDescriptorSchema, CommerceBuiltInToolDescriptorSchema]);
-export const GrantedToolsSchema = z.array(GrantedToolSchema).max(32).refine(values => {
-  const published = values.filter((value): value is PublishedGrantedTool => !("kind" in value));
-  return distinct(values.map(value => value.toolName)) && distinct(published.map(value => value.toolId));
-});
+export type PublishedToolDescriptor = z.infer<
+  typeof PublishedToolDescriptorSchema
+>;
+export type CommerceBuiltInToolGrant = z.infer<
+  typeof CommerceBuiltInToolGrantSchema
+>;
+export type CommerceBuiltInToolDescriptor = z.infer<
+  typeof CommerceBuiltInToolDescriptorSchema
+>;
+export const GrantedToolSchema = z.union([
+  PublishedGrantedToolSchema,
+  CommerceBuiltInToolGrantSchema,
+]);
+export const ToolDescriptorSchema = z.union([
+  PublishedToolDescriptorSchema,
+  CommerceBuiltInToolDescriptorSchema,
+]);
+export const GrantedToolsSchema = z
+  .array(GrantedToolSchema)
+  .max(32)
+  .refine((values) => {
+    const published = values.filter(
+      (value): value is PublishedGrantedTool => !("kind" in value),
+    );
+    return (
+      distinct(values.map((value) => value.toolName)) &&
+      distinct(published.map((value) => value.toolId))
+    );
+  });
 export const isBuiltInTool = <T extends GrantedTool | ToolDescriptor>(
   value: T,
-): value is Extract<T, {kind: "BUILT_IN"}> => "kind" in value && value.kind === "BUILT_IN";
+): value is Extract<T, { kind: "BUILT_IN" }> =>
+  "kind" in value && value.kind === "BUILT_IN";
 
 const MappingSchema = z.union([
   z.strictObject({
@@ -147,10 +202,24 @@ export const ExternalHttpExecutionSchema = z
     resultSchema: DetailsSchemaSchema,
   })
   .superRefine((value, ctx) => {
-    if (value.responseProcessing.kind === "JAVASCRIPT" && value.resultPath !== "")
-      ctx.addIssue({ code: "custom", path: ["resultPath"], message: "JAVASCRIPT processing requires an empty resultPath" });
-    if (value.responseProcessing.kind !== "JAVASCRIPT" && value.responseFormat.mode !== "JSON")
-      ctx.addIssue({ code: "custom", path: ["responseFormat", "mode"], message: "Visual processing requires JSON" });
+    if (
+      value.responseProcessing.kind === "JAVASCRIPT" &&
+      value.resultPath !== ""
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["resultPath"],
+        message: "JAVASCRIPT processing requires an empty resultPath",
+      });
+    if (
+      value.responseProcessing.kind !== "JAVASCRIPT" &&
+      value.responseFormat.mode !== "JSON"
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["responseFormat", "mode"],
+        message: "Visual processing requires JSON",
+      });
   });
 export const CommerceExecutionSchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -218,7 +287,8 @@ const identity = {
 };
 const forbiddenInput =
   /^(shopid|customerid|checkoutrecoveryid|conversationid|grantid|releaseid|token|accesstoken|domain|headers|url|graphql|document|authorization)$/i;
-const forbiddenExternalInput = /^(authorization|cookie|set-cookie|host|x-api-key|api_key|apikey|access_token|token|secret|password)$/i;
+const forbiddenExternalInput =
+  /^(authorization|cookie|set-cookie|host|x-api-key|api_key|apikey|access_token|token|secret|password)$/i;
 export const CommerceToolDefinitionSchema = z
   .strictObject({
     ...identity,
@@ -256,9 +326,18 @@ export const CommerceToolDefinitionSchema = z
       for (const [name, mapping] of Object.entries(d.execution.query))
         if ("input" in mapping) {
           const target = properties[mapping.input];
-          const type = target && (Array.isArray(target.type) ? target.type[0] : target.type);
-          if (forbiddenExternalInput.test(mapping.input) || !["string", "integer", "boolean"].includes(type ?? ""))
-            ctx.addIssue({ code: "custom", path: ["execution", "query", name], message: "External mappings require a top-level scalar input" });
+          const type =
+            target &&
+            (Array.isArray(target.type) ? target.type[0] : target.type);
+          if (
+            forbiddenExternalInput.test(mapping.input) ||
+            !["string", "integer", "boolean"].includes(type ?? "")
+          )
+            ctx.addIssue({
+              code: "custom",
+              path: ["execution", "query", name],
+              message: "External mappings require a top-level scalar input",
+            });
         }
   });
 const draftObject = boundedJson(65536).refine(
@@ -301,8 +380,11 @@ function externalOutputSchema(execution: ExternalHttpExecution): SubsetSchema {
   };
 }
 function scalarSchema(schema: SubsetSchema | undefined) {
-  const type = schema && (Array.isArray(schema.type) ? schema.type[0] : schema.type);
-  return !!schema && ["string", "integer", "number", "boolean"].includes(type ?? "");
+  const type =
+    schema && (Array.isArray(schema.type) ? schema.type[0] : schema.type);
+  return (
+    !!schema && ["string", "integer", "number", "boolean"].includes(type ?? "")
+  );
 }
 function visualPublicationCompatible(execution: ExternalHttpExecution) {
   if (execution.responseProcessing.kind === "JAVASCRIPT") return true;
@@ -310,18 +392,39 @@ function visualPublicationCompatible(execution: ExternalHttpExecution) {
   const schema = execution.resultSchema;
   if (processing.kind === "LIST") {
     const items = schema.properties?.items;
-    if (!items || items.type !== "array" || !(schema.required ?? []).includes("items")) return false;
-    if (Object.keys(schema.properties ?? {}).some((name) => name !== "items")) return false;
+    if (
+      !items ||
+      items.type !== "array" ||
+      !(schema.required ?? []).includes("items")
+    )
+      return false;
+    if (Object.keys(schema.properties ?? {}).some((name) => name !== "items"))
+      return false;
     if (items.minItems !== undefined && items.minItems > 0) return false;
-    if (items.maxItems !== undefined && items.maxItems < processing.limit) return false;
+    if (items.maxItems !== undefined && items.maxItems < processing.limit)
+      return false;
   }
-  const output = processing.kind === "OBJECT"
-    ? schema
-    : schema.properties?.items?.items;
-  if (!output || output.type !== "object" || !output.properties || output.additionalProperties !== false) return false;
+  const output =
+    processing.kind === "OBJECT" ? schema : schema.properties?.items?.items;
+  if (
+    !output ||
+    output.type !== "object" ||
+    !output.properties ||
+    output.additionalProperties !== false
+  )
+    return false;
   const fields = processing.fields;
-  if (Object.keys(output.properties).some((name) => !Object.hasOwn(fields, name) || !scalarSchema(output.properties![name]))) return false;
-  if (Object.keys(fields).some((name) => !Object.hasOwn(output.properties!, name))) return false;
+  if (
+    Object.keys(output.properties).some(
+      (name) =>
+        !Object.hasOwn(fields, name) || !scalarSchema(output.properties![name]),
+    )
+  )
+    return false;
+  if (
+    Object.keys(fields).some((name) => !Object.hasOwn(output.properties!, name))
+  )
+    return false;
   return (output.required ?? []).every((name) => !fields[name]?.omitIfMissing);
 }
 function at(schema: SubsetSchema, path: string) {
@@ -334,11 +437,19 @@ export function validateDefinitionForPublication(
   compiler: CommerceDefinitionCompiler,
 ) {
   const definition = CommerceToolDefinitionSchema.parse(raw);
-  if (definition.execution.kind === "EXTERNAL_HTTP" && !visualPublicationCompatible(definition.execution))
-    throw new TypeError("External visual projection is incompatible with resultSchema");
+  if (
+    definition.execution.kind === "EXTERNAL_HTTP" &&
+    !visualPublicationCompatible(definition.execution)
+  )
+    throw new TypeError(
+      "External visual projection is incompatible with resultSchema",
+    );
   const compiled =
     definition.execution.kind === "EXTERNAL_HTTP"
-      ? { outputSchema: externalOutputSchema(definition.execution), validateMappedArguments: () => true }
+      ? {
+          outputSchema: externalOutputSchema(definition.execution),
+          validateMappedArguments: () => true,
+        }
       : compiler.compile(definition.execution, definition.inputSchema);
   if (!compiled.validateMappedArguments(definition.execution))
     throw new TypeError("Invalid variable/operation mapping");
@@ -382,11 +493,13 @@ export function mapToolArguments(
     if ("literal" in m) result[key] = m.literal;
     else if (Object.hasOwn(input, m.input)) {
       const value = input[m.input];
-      if (definition.execution.kind === "EXTERNAL_HTTP" && !ExternalQueryValueSchema.safeParse(value).success)
+      if (
+        definition.execution.kind === "EXTERNAL_HTTP" &&
+        !ExternalQueryValueSchema.safeParse(value).success
+      )
         throw new TypeError("Invalid external mapped scalar");
       result[key] = value;
-    }
-    else if (!m.omitIfMissing) throw new TypeError("Missing mapped input");
+    } else if (!m.omitIfMissing) throw new TypeError("Missing mapped input");
   }
   return result;
 }

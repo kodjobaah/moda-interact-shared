@@ -53,15 +53,29 @@ const unsupportedProof = {
 } satisfies RecoveryDiscountProofResult;
 
 test("discount proof accepts checkout and alternative-product requests", () => {
-  assert.equal(RecoveryDiscountProofRequestSchema.safeParse(checkoutRequest).success, true);
-  assert.equal(RecoveryDiscountProofRequestSchema.safeParse(alternativeRequest).success, true);
+  assert.equal(
+    RecoveryDiscountProofRequestSchema.safeParse(checkoutRequest).success,
+    true,
+  );
+  assert.equal(
+    RecoveryDiscountProofRequestSchema.safeParse(alternativeRequest).success,
+    true,
+  );
 });
 
 test("discount proof accepts eligible and non-eligible result branches", () => {
-  assert.equal(RecoveryDiscountProofResultSchema.safeParse(eligibleProof).success, true);
-  assert.equal(RecoveryDiscountProofResultSchema.safeParse(unsupportedProof).success, true);
+  assert.equal(
+    RecoveryDiscountProofResultSchema.safeParse(eligibleProof).success,
+    true,
+  );
+  assert.equal(
+    RecoveryDiscountProofResultSchema.safeParse(unsupportedProof).success,
+    true,
+  );
 
-  const successEnvelope = commerceToolResultSchema(RecoveryDiscountProofResultSchema).safeParse({
+  const successEnvelope = commerceToolResultSchema(
+    RecoveryDiscountProofResultSchema,
+  ).safeParse({
     contractVersion: "commerce.v1",
     status: "OK",
     data: eligibleProof,
@@ -69,7 +83,9 @@ test("discount proof accepts eligible and non-eligible result branches", () => {
   });
   assert.equal(successEnvelope.success, true);
 
-  const errorEnvelope = commerceToolResultSchema(RecoveryDiscountProofResultSchema).safeParse({
+  const errorEnvelope = commerceToolResultSchema(
+    RecoveryDiscountProofResultSchema,
+  ).safeParse({
     contractVersion: "commerce.v1",
     status: "ERROR",
     code: "UNAVAILABLE",
@@ -90,7 +106,10 @@ test("discount proof rejects malformed identity, target, timestamps, and unknown
   const invalidRequests: unknown[] = [
     { ...checkoutRequest, unexpected: true },
     { ...checkoutRequest, target: { kind: "OTHER" } },
-    { ...checkoutRequest, target: { kind: "ALTERNATIVE_PRODUCT", variantId: null } },
+    {
+      ...checkoutRequest,
+      target: { kind: "ALTERNATIVE_PRODUCT", variantId: null },
+    },
     { ...checkoutRequest, checkoutFingerprint: "not-a-hash" },
   ];
   for (const id of requiredIds) {
@@ -98,13 +117,22 @@ test("discount proof rejects malformed identity, target, timestamps, and unknown
     invalidRequests.push(missingId);
   }
   for (const value of invalidRequests) {
-    assert.equal(RecoveryDiscountProofRequestSchema.safeParse(value).success, false);
+    assert.equal(
+      RecoveryDiscountProofRequestSchema.safeParse(value).success,
+      false,
+    );
   }
 
   const { checkedAt: _checkedAt, ...missingTimestamp } = eligibleProof;
-  assert.equal(RecoveryDiscountProofResultSchema.safeParse(missingTimestamp).success, false);
   assert.equal(
-    RecoveryDiscountProofResultSchema.safeParse({ ...eligibleProof, unexpected: true }).success,
+    RecoveryDiscountProofResultSchema.safeParse(missingTimestamp).success,
+    false,
+  );
+  assert.equal(
+    RecoveryDiscountProofResultSchema.safeParse({
+      ...eligibleProof,
+      unexpected: true,
+    }).success,
     false,
   );
 });

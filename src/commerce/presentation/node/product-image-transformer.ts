@@ -12,7 +12,16 @@ import { verifyEncodedBrandImage } from "./metadata-verifier.js";
 const WIDTH = 1125;
 const HEIGHT = 600;
 const QUALITY_STEPS = [86, 76, 66, 56, 46] as const;
-const SUPPORTED_SOURCES = new Set(["jpeg", "png", "webp", "avif", "heif", "gif", "svg", "tiff"]);
+const SUPPORTED_SOURCES = new Set([
+  "jpeg",
+  "png",
+  "webp",
+  "avif",
+  "heif",
+  "gif",
+  "svg",
+  "tiff",
+]);
 
 export type OutreachProductImageTransformer = Readonly<{
   transform(bytes: Buffer, signal?: AbortSignal): Promise<VerifiedBrandImage>;
@@ -22,10 +31,19 @@ export type OutreachProductImageTransformer = Readonly<{
 export function createOutreachProductImageTransformer(): OutreachProductImageTransformer {
   return {
     async transform(bytes, signal) {
-      if (signal?.aborted) throw new ShopBrandMediaError("SOURCE_TIMEOUT", true);
-      if (!Buffer.isBuffer(bytes) || bytes.length === 0) throw new ShopBrandMediaError("INVALID_IMAGE");
+      if (signal?.aborted)
+        throw new ShopBrandMediaError("SOURCE_TIMEOUT", true);
+      if (!Buffer.isBuffer(bytes) || bytes.length === 0)
+        throw new ShopBrandMediaError("INVALID_IMAGE");
       try {
-        if (bytes.subarray(0, 512).toString("utf8").replace(/^\uFEFF/, "").trimStart().startsWith("<")) {
+        if (
+          bytes
+            .subarray(0, 512)
+            .toString("utf8")
+            .replace(/^\uFEFF/, "")
+            .trimStart()
+            .startsWith("<")
+        ) {
           assertSelfContainedSvg(bytes);
         }
         const source = sharp(bytes, {
@@ -34,12 +52,24 @@ export function createOutreachProductImageTransformer(): OutreachProductImageTra
           animated: false,
           pages: 1,
         });
-        const cancelSource = () => { source.destroy(); };
+        const cancelSource = () => {
+          source.destroy();
+        };
         signal?.addEventListener("abort", cancelSource, { once: true });
         let info: Awaited<ReturnType<typeof source.metadata>>;
-        try { info = await source.metadata(); } finally { signal?.removeEventListener("abort", cancelSource); }
-        if (signal?.aborted) throw new ShopBrandMediaError("SOURCE_TIMEOUT", true);
-        if (!info.format || !SUPPORTED_SOURCES.has(info.format) || !info.width || !info.height) {
+        try {
+          info = await source.metadata();
+        } finally {
+          signal?.removeEventListener("abort", cancelSource);
+        }
+        if (signal?.aborted)
+          throw new ShopBrandMediaError("SOURCE_TIMEOUT", true);
+        if (
+          !info.format ||
+          !SUPPORTED_SOURCES.has(info.format) ||
+          !info.width ||
+          !info.height
+        ) {
           throw new ShopBrandMediaError("INVALID_IMAGE");
         }
         if (info.width * info.height > SHOP_BRAND_MAX_INPUT_PIXELS) {
@@ -49,7 +79,8 @@ export function createOutreachProductImageTransformer(): OutreachProductImageTra
 
         let output: Buffer | undefined;
         for (const quality of QUALITY_STEPS) {
-          if (signal?.aborted) throw new ShopBrandMediaError("SOURCE_TIMEOUT", true);
+          if (signal?.aborted)
+            throw new ShopBrandMediaError("SOURCE_TIMEOUT", true);
           const encoder = sharp(bytes, {
             limitInputPixels: SHOP_BRAND_MAX_INPUT_PIXELS,
             failOn: "error",
@@ -67,11 +98,18 @@ export function createOutreachProductImageTransformer(): OutreachProductImageTra
             .flatten({ background: "#ffffff" })
             .removeAlpha()
             .jpeg({ quality, mozjpeg: true, chromaSubsampling: "4:2:0" });
-          const cancelEncoder = () => { encoder.destroy(); };
+          const cancelEncoder = () => {
+            encoder.destroy();
+          };
           signal?.addEventListener("abort", cancelEncoder, { once: true });
           let encoded: Buffer;
-          try { encoded = await encoder.toBuffer(); } finally { signal?.removeEventListener("abort", cancelEncoder); }
-          if (signal?.aborted) throw new ShopBrandMediaError("SOURCE_TIMEOUT", true);
+          try {
+            encoded = await encoder.toBuffer();
+          } finally {
+            signal?.removeEventListener("abort", cancelEncoder);
+          }
+          if (signal?.aborted)
+            throw new ShopBrandMediaError("SOURCE_TIMEOUT", true);
           if (!output || encoded.length < output.length) output = encoded;
           if (encoded.length <= 1024 * 1024) break;
         }
@@ -79,15 +117,24 @@ export function createOutreachProductImageTransformer(): OutreachProductImageTra
           throw new ShopBrandMediaError("OUTPUT_TOO_LARGE");
         }
         const verified = await verifyEncodedBrandImage(output, "image/jpeg");
-        if (signal?.aborted) throw new ShopBrandMediaError("SOURCE_TIMEOUT", true);
-        if (verified.contentType !== "image/jpeg" || verified.width !== WIDTH ||
-            verified.height !== HEIGHT || verified.bytes.subarray(0, 2).toString("hex") !== "ffd8") {
+        if (signal?.aborted)
+          throw new ShopBrandMediaError("SOURCE_TIMEOUT", true);
+        if (
+          verified.contentType !== "image/jpeg" ||
+          verified.width !== WIDTH ||
+          verified.height !== HEIGHT ||
+          verified.bytes.subarray(0, 2).toString("hex") !== "ffd8"
+        ) {
           throw new ShopBrandMediaError("OUTPUT_VERIFICATION_FAILED");
         }
         return verified;
       } catch (error) {
         if (error instanceof ShopBrandMediaError) throw error;
-        throw new ShopBrandMediaError("INVALID_IMAGE", false, boundedMediaProviderMessage(error));
+        throw new ShopBrandMediaError(
+          "INVALID_IMAGE",
+          false,
+          boundedMediaProviderMessage(error),
+        );
       }
     },
   };

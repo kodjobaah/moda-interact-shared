@@ -7,8 +7,19 @@ import {
   type CommerceConversationGrant,
   CommerceConversationGrantSchema,
 } from "./schemas";
-import { GrantedToolsSchema, PublishedToolDescriptorSchema, type GrantedTool, type PublishedGrantedTool, type PublishedToolDescriptor, type CommerceBuiltInToolDescriptor, isBuiltInTool } from "./definitions";
-import { isTrustedCommerceBuiltInDescriptor, isTrustedCommerceBuiltInGrant } from "./built-in-tools";
+import {
+  GrantedToolsSchema,
+  PublishedToolDescriptorSchema,
+  type GrantedTool,
+  type PublishedGrantedTool,
+  type PublishedToolDescriptor,
+  type CommerceBuiltInToolDescriptor,
+  isBuiltInTool,
+} from "./definitions";
+import {
+  isTrustedCommerceBuiltInDescriptor,
+  isTrustedCommerceBuiltInGrant,
+} from "./built-in-tools";
 import { canonicalJson } from "./canonical-json";
 export type FeatureFacts = {
   id: string;
@@ -57,7 +68,10 @@ export function deduplicateTools(
   capabilities: Array<{ key: string; toolDescriptor: PublishedToolDescriptor }>,
   builtInTools: readonly CommerceBuiltInToolDescriptor[] = [],
 ): GrantedTool[] {
-  const byId = new Map<string, { tool: PublishedGrantedTool; descriptor: string }>();
+  const byId = new Map<
+    string,
+    { tool: PublishedGrantedTool; descriptor: string }
+  >();
   const names = new Map<string, string>();
   for (const cap of capabilities) {
     const d = PublishedToolDescriptorSchema.parse(cap.toolDescriptor);
@@ -85,12 +99,13 @@ export function deduplicateTools(
         },
       });
   }
-  if (builtInTools.some(tool => !isTrustedCommerceBuiltInDescriptor(tool)))
+  if (builtInTools.some((tool) => !isTrustedCommerceBuiltInDescriptor(tool)))
     throw new TypeError("Untrusted built-in descriptor");
   return GrantedToolsSchema.parse([
-    ...[...byId.values()].map(value => value.tool),
-    ...builtInTools.map(tool => ({
-      kind: "BUILT_IN" as const, toolName: tool.name,
+    ...[...byId.values()].map((value) => value.tool),
+    ...builtInTools.map((tool) => ({
+      kind: "BUILT_IN" as const,
+      toolName: tool.name,
       definitionVersion: tool.definitionVersion,
     })),
   ]).sort((a, b) => a.toolName.localeCompare(b.toolName, "en"));
@@ -99,10 +114,15 @@ export function manifestMatchesGrant(
   manifest: CommerceManifest,
   grant: CommerceConversationGrant,
 ) {
-  if (!CommerceManifestSchema.safeParse(manifest).success || !CommerceConversationGrantSchema.safeParse(grant).success) return false;
+  if (
+    !CommerceManifestSchema.safeParse(manifest).success ||
+    !CommerceConversationGrantSchema.safeParse(grant).success
+  )
+    return false;
   return (
     manifest.releaseId === grant.releaseId &&
-    canonicalJson(manifest.purposeProfile ?? null) === canonicalJson(grant.purposeProfile ?? null) &&
+    canonicalJson(manifest.purposeProfile ?? null) ===
+      canonicalJson(grant.purposeProfile ?? null) &&
     canonicalJson(manifest.selectedCapabilityKeys) ===
       canonicalJson(grant.selectedCapabilityKeys) &&
     canonicalJson(
@@ -125,47 +145,82 @@ export function currentlyGrantedTools(
   enabledToolIds: ReadonlySet<string>,
   allowedBuiltInTools: readonly CommerceBuiltInToolDescriptor[] = [],
 ) {
-  return grant.grantedTools.filter(
-    (t) =>
-      isBuiltInTool(t)
-        ? isTrustedCommerceBuiltInGrant(t) && allowedBuiltInTools.some(descriptor =>
-            isTrustedCommerceBuiltInDescriptor(descriptor) && descriptor.name === t.toolName &&
-            descriptor.definitionVersion === t.definitionVersion)
-        : enabledToolIds.has(t.toolId) && t.capabilityKeys.some((k) => eligibleCapabilityKeys.has(k)),
+  return grant.grantedTools.filter((t) =>
+    isBuiltInTool(t)
+      ? isTrustedCommerceBuiltInGrant(t) &&
+        allowedBuiltInTools.some(
+          (descriptor) =>
+            isTrustedCommerceBuiltInDescriptor(descriptor) &&
+            descriptor.name === t.toolName &&
+            descriptor.definitionVersion === t.definitionVersion,
+        )
+      : enabledToolIds.has(t.toolId) &&
+        t.capabilityKeys.some((k) => eligibleCapabilityKeys.has(k)),
   );
 }
 
 /** Validate model-selected identities; hosts must still authorize and freshly verify facts. */
-export function verifyCommerceAnswerPresentationSelection(raw: unknown):
+export function verifyCommerceAnswerPresentationSelection(
+  raw: unknown,
+):
   | { kind: "verified"; selection: CommerceAnswerPresentationSelection }
   | { kind: "limitation"; reason: "INVALID_SELECTION" } {
   const parsed = CommerceAnswerPresentationSelectionSchema.safeParse(raw);
-  if (!parsed.success || (parsed.data.productOptionSelections?.length && parsed.data.productDetailSelections?.length))
+  if (
+    !parsed.success ||
+    (parsed.data.productOptionSelections?.length &&
+      parsed.data.productDetailSelections?.length)
+  )
     return { kind: "limitation", reason: "INVALID_SELECTION" };
   return { kind: "verified", selection: parsed.data };
 }
 
 /** Empty optional selection lists mean unused slots, never product choices. */
-export function normalizeCommerceProductSelections(details: Record<string, unknown>): Record<string, unknown> {
- const normalized={...details};
- for(const key of ['productRecommendations','productDetailSelections','productOptionSelections']) {
-  if(Array.isArray(normalized[key]) && normalized[key].length===0) {
-   delete normalized[key];
-   if(key==='productRecommendations') delete normalized.productRecommendationVersion;
+export function normalizeCommerceProductSelections(
+  details: Record<string, unknown>,
+): Record<string, unknown> {
+  const normalized = { ...details };
+  for (const key of [
+    "productRecommendations",
+    "productDetailSelections",
+    "productOptionSelections",
+  ]) {
+    if (Array.isArray(normalized[key]) && normalized[key].length === 0) {
+      delete normalized[key];
+      if (key === "productRecommendations")
+        delete normalized.productRecommendationVersion;
+    }
   }
- }
- return normalized;
+  return normalized;
 }
 /** One product presentation mode per reply; shipping may accompany any mode. */
-export function commerceProductSelectionConflict(details: Record<string, unknown>): string | null {
- const active=['productRecommendations','productDetailSelections','productOptionSelections'].filter(key=>Array.isArray(details[key])&&details[key].length>0);
- if(active.length<2)return null;
- return active.includes('productRecommendations')?'RECOMMENDATION_FACT_SELECTION_CONFLICT':'DETAIL_OPTION_SELECTION_CONFLICT';
+export function commerceProductSelectionConflict(
+  details: Record<string, unknown>,
+): string | null {
+  const active = [
+    "productRecommendations",
+    "productDetailSelections",
+    "productOptionSelections",
+  ].filter((key) => Array.isArray(details[key]) && details[key].length > 0);
+  if (active.length < 2) return null;
+  return active.includes("productRecommendations")
+    ? "RECOMMENDATION_FACT_SELECTION_CONFLICT"
+    : "DETAIL_OPTION_SELECTION_CONFLICT";
 }
 
 /** Reserve up to three product refreshes plus one shipping/offer verification call. */
-export function planCommerceVerificationBudget(totalCalls: number, productVerification = true) {
- if(!Number.isSafeInteger(totalCalls)||totalCalls<1) throw new RangeError('Invalid commerce call budget');
- const verificationCalls=productVerification?Math.min(4,totalCalls-1):0;
- return {totalCalls,discoveryCalls:totalCalls-verificationCalls,verificationCalls};
+export function planCommerceVerificationBudget(
+  totalCalls: number,
+  productVerification = true,
+) {
+  if (!Number.isSafeInteger(totalCalls) || totalCalls < 1)
+    throw new RangeError("Invalid commerce call budget");
+  const verificationCalls = productVerification
+    ? Math.min(4, totalCalls - 1)
+    : 0;
+  return {
+    totalCalls,
+    discoveryCalls: totalCalls - verificationCalls,
+    verificationCalls,
+  };
 }

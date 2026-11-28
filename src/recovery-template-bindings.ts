@@ -23,15 +23,17 @@ export const RecoveryTemplateSemanticKeySchema = z.enum([
   "shopBrand.squareLogoAltText",
   "shopBrand.coverImageUrl",
 ]);
-export type RecoveryTemplateSemanticKey =
-  z.infer<typeof RecoveryTemplateSemanticKeySchema>;
+export type RecoveryTemplateSemanticKey = z.infer<
+  typeof RecoveryTemplateSemanticKeySchema
+>;
 
 export const RecoveryPromotionTargetSchema = z.enum([
   "CHECKOUT",
   "ALTERNATIVE_PRODUCT",
 ]);
-export type RecoveryPromotionTarget =
-  z.infer<typeof RecoveryPromotionTargetSchema>;
+export type RecoveryPromotionTarget = z.infer<
+  typeof RecoveryPromotionTargetSchema
+>;
 
 export const RecoveryTemplateHeaderMediaRoleSchema = z.enum([
   "LOGO",
@@ -39,26 +41,26 @@ export const RecoveryTemplateHeaderMediaRoleSchema = z.enum([
   "COVER_IMAGE",
   "CHECKOUT_PRODUCT",
 ]);
-export type RecoveryTemplateHeaderMediaRole =
-  z.infer<typeof RecoveryTemplateHeaderMediaRoleSchema>;
+export type RecoveryTemplateHeaderMediaRole = z.infer<
+  typeof RecoveryTemplateHeaderMediaRoleSchema
+>;
 
 export const RecoveryTemplateTextBindingSchema = z.strictObject({
   position: z.number().int(),
   variable: RecoveryTemplateSemanticKeySchema,
 });
-export type RecoveryTemplateTextBinding =
-  z.infer<typeof RecoveryTemplateTextBindingSchema>;
+export type RecoveryTemplateTextBinding = z.infer<
+  typeof RecoveryTemplateTextBindingSchema
+>;
 
 export const RecoveryTemplateUrlButtonBindingSchema = z.strictObject({
   index: z.number().int(),
   subType: z.literal("url"),
-  variable: z.enum([
-    "checkout.url",
-    "promotion.productUrl",
-  ]),
+  variable: z.enum(["checkout.url", "promotion.productUrl"]),
 });
-export type RecoveryTemplateUrlButtonBinding =
-  z.infer<typeof RecoveryTemplateUrlButtonBindingSchema>;
+export type RecoveryTemplateUrlButtonBinding = z.infer<
+  typeof RecoveryTemplateUrlButtonBindingSchema
+>;
 
 export const RecoveryTemplateFrozenBindingsSchema = z.strictObject({
   schemaVersion: z.literal(1).optional(),
@@ -68,5 +70,6 @@ export const RecoveryTemplateFrozenBindingsSchema = z.strictObject({
   body: z.array(RecoveryTemplateTextBindingSchema),
   buttons: z.array(RecoveryTemplateUrlButtonBindingSchema),
 });
-export type RecoveryTemplateFrozenBindings =
-  z.infer<typeof RecoveryTemplateFrozenBindingsSchema>;
+export type RecoveryTemplateFrozenBindings = z.infer<
+  typeof RecoveryTemplateFrozenBindingsSchema
+>;

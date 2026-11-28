@@ -3,7 +3,9 @@ import { withDisposableIntegrationInfrastructure } from "@modainteract/moda-inte
 
 const prismaSchemaPath = process.env.MODA_TEST_PRISMA_SCHEMA_PATH;
 if (!prismaSchemaPath) {
-  console.log("live testing/node validation skipped; set MODA_TEST_PRISMA_SCHEMA_PATH to enable it");
+  console.log(
+    "live testing/node validation skipped; set MODA_TEST_PRISMA_SCHEMA_PATH to enable it",
+  );
   process.exit(0);
 }
 

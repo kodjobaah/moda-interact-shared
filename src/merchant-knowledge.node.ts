@@ -14,7 +14,9 @@ export function createMerchantKnowledgeProcessJobId(
     throw new TypeError("shopId must be non-empty and at most 128 characters");
   }
   if (!sourceRevisionId || sourceRevisionId.length > 128) {
-    throw new TypeError("sourceRevisionId must be non-empty and at most 128 characters");
+    throw new TypeError(
+      "sourceRevisionId must be non-empty and at most 128 characters",
+    );
   }
   if (!Number.isInteger(input.generation) || input.generation <= 0) {
     throw new TypeError("generation must be a positive integer");

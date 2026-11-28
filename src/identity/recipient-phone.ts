@@ -48,18 +48,26 @@ export function normalizeRecipientPhone(
   if (!isInternational && suppliedCountry === undefined) {
     return { ok: false, reason: "COUNTRY_REQUIRED" };
   }
-  if (suppliedCountry !== undefined &&
-      (!/^[A-Z]{2}$/.test(suppliedCountry) ||
-       !isSupportedCountry(suppliedCountry as CountryCode))) {
+  if (
+    suppliedCountry !== undefined &&
+    (!/^[A-Z]{2}$/.test(suppliedCountry) ||
+      !isSupportedCountry(suppliedCountry as CountryCode))
+  ) {
     return { ok: false, reason: "UNSUPPORTED_COUNTRY" };
   }
 
   try {
     const phone = parsePhoneNumberFromString(raw, {
-      ...(suppliedCountry ? { defaultCountry: suppliedCountry as CountryCode } : {}),
+      ...(suppliedCountry
+        ? { defaultCountry: suppliedCountry as CountryCode }
+        : {}),
       extract: false,
     });
-    if (!phone || !phone.isValid() || !/^\+[1-9][0-9]{1,14}$/.test(phone.number)) {
+    if (
+      !phone ||
+      !phone.isValid() ||
+      !/^\+[1-9][0-9]{1,14}$/.test(phone.number)
+    ) {
       return { ok: false, reason: "INVALID_NUMBER" };
     }
     if (phone.ext) return { ok: false, reason: "EXTENSION_UNSUPPORTED" };
