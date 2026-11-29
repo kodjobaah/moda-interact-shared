@@ -267,13 +267,16 @@ export interface InitialOutreachPorts {
   now(): Date;
   callTool(call: InitialOutreachToolCall): Promise<unknown>;
   modelInvoker: CommerceModelInvoker;
-  log(event: {
-    stage: z.infer<typeof StageSchema>;
-    runId: string;
-    shopId: string;
-    reasonCode: string | null;
-    lineKey: string | null;
-    toolName: string | null;
-    durationMs: number;
-  }): void;
+  log(
+    event: {
+      stage: z.infer<typeof StageSchema>;
+      runId: string;
+      shopId: string;
+      reasonCode: string | null;
+      lineKey: string | null;
+      toolName: string | null;
+      durationMs: number;
+    },
+    sourceError?: unknown,
+  ): void;
 }

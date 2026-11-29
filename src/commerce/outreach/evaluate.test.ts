@@ -320,3 +320,19 @@ for (const boundary of [
     assert.ok(p.calls.every((call) => call.signal === p.value.signal));
   });
 }
+
+test("reports the original tool exception without changing refusal", async () => {
+  const i = fixture();
+  const p = ports(i);
+  const error = new Error("upstream diagnostic example");
+  const seen: unknown[] = [];
+  p.value.callTool = async () => {
+    throw error;
+  };
+  p.value.log = (_event, sourceError) => {
+    if (sourceError !== undefined) seen.push(sourceError);
+  };
+  const result = await evaluateInitialOutreach(i, p.value);
+  assert.equal(result.kind, "refused");
+  assert.ok(seen.includes(error));
+});

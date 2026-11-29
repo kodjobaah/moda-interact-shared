@@ -140,7 +140,23 @@ export async function evaluateInitialOutreach(
   try {
     if (bytes(raw) > 131072) return refuse("INPUT_INVALID");
     input = InitialOutreachEvaluationInputSchema.parse(raw);
-  } catch {
+  } catch (error) {
+    try {
+      ports.log(
+        {
+          stage,
+          runId: identity("runId"),
+          shopId: identity("shopId"),
+          reasonCode: "INPUT_INVALID",
+          lineKey,
+          toolName: null,
+          durationMs: 0,
+        },
+        error,
+      );
+    } catch {
+      /* Diagnostic sinks cannot change evaluation outcomes. */
+    }
     return refuse("INPUT_INVALID");
   }
   const start = ports.now().getTime(),
@@ -158,17 +174,21 @@ export async function evaluateInitialOutreach(
     reasonCode: string | null = null,
     toolName: string | null = null,
     durationMs = 0,
+    sourceError?: unknown,
   ) {
     try {
-      ports.log({
-        stage,
-        runId: input.runId,
-        shopId: input.shopId,
-        reasonCode,
-        lineKey,
-        toolName,
-        durationMs,
-      });
+      ports.log(
+        {
+          stage,
+          runId: input.runId,
+          shopId: input.shopId,
+          reasonCode,
+          lineKey,
+          toolName,
+          durationMs,
+        },
+        sourceError,
+      );
     } catch {
       /* Diagnostic sinks cannot grant or deny commerce facts. */
     }
@@ -205,11 +225,13 @@ export async function evaluateInitialOutreach(
     calls++;
     const began = ports.now().getTime();
     let errorCode: RefusalReason | null = null;
+    let sourceError: unknown;
     try {
       const result = await bounded(run);
       check();
       return result;
     } catch (e) {
+      sourceError = e;
       errorCode = ports.signal.aborted
         ? "CANCELLED"
         : ports.now().getTime() >= expires
@@ -226,7 +248,7 @@ export async function evaluateInitialOutreach(
         durationMs,
         errorCode,
       });
-      log(errorCode, toolName, durationMs);
+      log(errorCode, toolName, durationMs, sourceError);
     }
   }
   async function tool<N extends InitialOutreachToolCall["name"]>(
@@ -435,7 +457,12 @@ export async function evaluateInitialOutreach(
             throw new OutreachRefusal("OUTSIDE_CHECKOUT");
           if (call.name === "submitInitialOutreachOffer") {
             if (step.calls.length !== 1 || !optionsRead)
-              throw new OutreachRefusal("INVALID_RESULT");
+              throw new OutreachRefusal(
+                "INVALID_RESULT",
+                !optionsRead
+                  ? "Model submitted before reading discount options"
+                  : "Model submission was not the only call in its step",
+              );
             choice = CheckoutChoiceSchema.parse(call.arguments);
             break;
           }
@@ -445,7 +472,11 @@ export async function evaluateInitialOutreach(
           )
             throw new OutreachRefusal("OUTSIDE_CHECKOUT");
           const key = JSON.stringify([call.name, call.arguments]);
-          if (seen.has(key)) throw new OutreachRefusal("INVALID_RESULT");
+          if (seen.has(key))
+            throw new OutreachRefusal(
+              "INVALID_RESULT",
+              "Repeated model tool call",
+            );
           seen.add(key);
           if (call.name === "commerce_get_discount_options") {
             const args = CommerceToolInputs.commerce_get_discount_options.parse(
@@ -488,7 +519,10 @@ export async function evaluateInitialOutreach(
             );
             const option = options.get(args.offerId);
             if (!optionsRead || !option)
-              throw new OutreachRefusal("INVALID_RESULT");
+              throw new OutreachRefusal(
+                "INVALID_RESULT",
+                "Model requested discount details without a matching observed option",
+              );
             const details = await readDetails(args.offerId, option);
             history.push({
               tool: call.name,
@@ -665,7 +699,7 @@ export async function evaluateInitialOutreach(
       : ports.now().getTime() >= expires
         ? "DEADLINE"
         : errorReason(e);
-    log(code);
+    log(code, null, 0, e);
     return refuse(code);
   }
 }

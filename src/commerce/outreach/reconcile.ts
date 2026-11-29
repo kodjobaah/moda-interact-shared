@@ -47,8 +47,11 @@ export function currentFacts(p: CommerceProduct): string {
   });
 }
 export class OutreachRefusal extends Error {
-  constructor(readonly code: import("./contracts.js").RefusalReason) {
-    super(code);
+  constructor(
+    readonly code: import("./contracts.js").RefusalReason,
+    message: string = code,
+  ) {
+    super(message);
   }
 }
 export function reconcileLines(
