@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CommerceModelInvocationFailure } from "../runner/failure.js";
+import { isNativeToolCallId } from "../runner/tool-transcript.js";
 import { composeInitialOutreachInstructions } from "./instructions.js";
 import {
   CommerceToolInputs,
@@ -57,6 +58,7 @@ const ModelStepSchema = z.strictObject({
   calls: z
     .array(
       z.strictObject({
+        id: z.string().refine(isNativeToolCallId).optional(),
         name: z.string().min(1).max(128),
         arguments: z.unknown(),
       }),

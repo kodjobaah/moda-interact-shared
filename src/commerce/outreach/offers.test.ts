@@ -69,31 +69,37 @@ test("FIXED no eligible offer succeeds, changed selected offer refuses", async (
   r = await evaluateInitialOutreach(i, p.value);
   assert.equal(r.kind === "refused" && r.reasonCode, "CURRENT_FACTS_CHANGED");
 });
-test("AI bounded identifier graph lists then details then submit; excludes search and alternative schema", async () => {
-  const i = fixture();
-  i.policy.mode = "AI_BEST_APPLICABLE";
-  const d = details(),
-    p = ports(i, (c) =>
-      c.name === "commerce_get_product"
-        ? { product: product(i) }
-        : c.name === "commerce_get_discount_options"
-          ? { mode: i.policy.mode, offers: [d.offer], truncated: false }
-          : { details: d },
-    );
-  let n = 0;
-  p.value.modelInvoker = {
-    async invoke(request, signal) {
-      assert.equal(signal, p.value.signal);
-      assert.ok(
-        !JSON.stringify(request.tools).includes(
-          "ALTERNATIVE_PRODUCT_PROMOTION",
-        ),
+for (const withCallIds of [false, true])
+  test(`AI bounded identifier graph lists then details then submit (call IDs: ${withCallIds})`, async () => {
+    const i = fixture();
+    i.policy.mode = "AI_BEST_APPLICABLE";
+    const d = details(),
+      p = ports(i, (c) =>
+        c.name === "commerce_get_product"
+          ? { product: product(i) }
+          : c.name === "commerce_get_discount_options"
+            ? { mode: i.policy.mode, offers: [d.offer], truncated: false }
+            : { details: d },
       );
-      assert.ok(!request.tools.some((t) => t.name.includes("search")));
-      n++;
-      return {
-        outputTokens: 10,
-        calls:
+    let n = 0;
+    p.value.modelInvoker = {
+      async invoke(request, signal) {
+        assert.equal(signal, p.value.signal);
+        assert.ok(
+          !JSON.stringify(request.tools).includes(
+            "ALTERNATIVE_PRODUCT_PROMOTION",
+          ),
+        );
+        assert.ok(!request.tools.some((t) => t.name.includes("search")));
+        n++;
+        assert.deepEqual(
+          request.messages.map((message) => (message as { tool: string }).tool),
+          [
+            "commerce_get_discount_options",
+            "commerce_get_discount_details",
+          ].slice(0, n - 1),
+        );
+        const calls =
           n === 1
             ? [{ name: "commerce_get_discount_options", arguments: {} }]
             : n === 2
@@ -111,29 +117,66 @@ test("AI bounded identifier graph lists then details then submit; excludes searc
                       offerIds: ["offer-1"],
                     },
                   },
-                ],
-      };
-    },
-  };
-  const r = await evaluateInitialOutreach(i, p.value);
-  assert.equal(r.kind, "ready");
-  if (r.kind !== "ready") return;
-  assert.equal(r.offerDecision.kind, "CHECKOUT_DISCOUNT");
-  assert.equal(n, 3);
-  assert.deepEqual(
-    r.toolActivity.map((a) => a.toolName),
-    [
-      "commerce_get_product",
-      "model.invoke",
-      "commerce_get_discount_options",
-      "model.invoke",
-      "commerce_get_discount_details",
-      "model.invoke",
-      "commerce_get_product",
-      "commerce_get_discount_details",
-    ],
-  );
-});
+                ];
+        return {
+          outputTokens: 10,
+          calls: calls.map((call) =>
+            withCallIds ? { ...call, id: `call_${n}` } : call,
+          ),
+        };
+      },
+    };
+    const r = await evaluateInitialOutreach(i, p.value);
+    assert.equal(r.kind, "ready");
+    if (r.kind !== "ready") return;
+    assert.equal(r.offerDecision.kind, "CHECKOUT_DISCOUNT");
+    assert.equal(n, 3);
+    assert.deepEqual(
+      r.toolActivity.map((a) => a.toolName),
+      [
+        "commerce_get_product",
+        "model.invoke",
+        "commerce_get_discount_options",
+        "model.invoke",
+        "commerce_get_discount_details",
+        "model.invoke",
+        "commerce_get_product",
+        "commerce_get_discount_details",
+      ],
+    );
+  });
+for (const invalidFields of [
+  { id: "" },
+  { id: "call\ninvalid" },
+  { id: 123 },
+  { id: "x".repeat(257) },
+  { id: "call_valid", extra: true },
+])
+  test(`AI rejects invalid tool-call metadata: ${JSON.stringify(invalidFields)}`, async () => {
+    const i = fixture();
+    i.policy.mode = "AI_BEST_APPLICABLE";
+    const p = ports(i);
+    p.value.modelInvoker = {
+      async invoke() {
+        return {
+          outputTokens: 1,
+          calls: [
+            {
+              name: "commerce_get_discount_options",
+              arguments: {},
+              ...invalidFields,
+            },
+          ],
+        } as unknown as import("../runner/types.js").ModelStep;
+      },
+    };
+    const r = await evaluateInitialOutreach(i, p.value);
+    assert.equal(r.kind === "refused" && r.reasonCode, "INVALID_RESULT");
+    assert.deepEqual(
+      p.calls.map((call) => call.name),
+      ["commerce_get_product"],
+    );
+  });
 for (const name of [
   "alternative",
   "search",
