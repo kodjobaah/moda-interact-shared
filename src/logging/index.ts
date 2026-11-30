@@ -17,3 +17,5 @@ export type {
   LoggerOptions,
   StructuredLogger,
 } from "./types.js";
+
+export { logVerbosePayload } from "./verbose-payload.js";
