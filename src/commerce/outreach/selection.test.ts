@@ -132,3 +132,65 @@ for (const drift of [
     });
   });
 }
+
+for (const stage of ["INITIAL", "FOLLOW_UP"] as const) {
+  test(`${stage}: composite selection requires an explicit capable host and complete visible bindings`, async () => {
+    const input = await setup();
+    const variant = input.variants[0]!;
+    const registration = variant.metaRegistration!;
+    variant.purpose = `${stage}_NO_OFFER`;
+    registration.locale.definition.purpose = stage;
+    registration.componentsSnapshot = [
+      { type: "HEADER", format: "IMAGE" },
+      {
+        type: "BODY",
+        text: "Shop: {{1}}. Basket: {{2}}. Website: {{3}}. Checkout: {{4}}. Reply STOP to opt out.",
+      },
+    ];
+    registration.parameterBindingsSnapshot = {
+      schemaVersion: 1,
+      headerMediaRole: "OUTREACH_COMPOSITE",
+      header: [],
+      body: [
+        { position: 1, variable: "shop.name" },
+        { position: 2, variable: "checkout.itemsSummary" },
+        { position: 3, variable: "shop.websiteUrl" },
+        { position: 4, variable: "checkout.url" },
+      ],
+      buttons: [],
+    };
+    registration.lastObservedContentHash = providerObservationHash(
+      registration.componentsSnapshot,
+    )!;
+    const query = {
+      ...input,
+      stage,
+      purpose: variant.purpose,
+      headerFormat: "IMAGE" as const,
+    };
+    assert.equal(selectRecoveryAssignment(query).outcome, "unavailable");
+    assert.equal(
+      selectRecoveryAssignment({
+        ...query,
+        outreachCompositeHeaderAvailable: true,
+      }).outcome,
+      "selected",
+    );
+    assert.equal(
+      selectRecoveryAssignment({
+        ...query,
+        outreachCompositeHeaderAvailable: true,
+        headerFormat: "TEXT",
+      }).outcome,
+      "unavailable",
+    );
+    registration.parameterBindingsSnapshot.body.pop();
+    assert.equal(
+      selectRecoveryAssignment({
+        ...query,
+        outreachCompositeHeaderAvailable: true,
+      }).outcome,
+      "unavailable",
+    );
+  });
+}

@@ -743,3 +743,49 @@ for (const malformed of [
     });
   });
 }
+
+test("composite header media is distinct from logo/product roles and keeps links in the body", async () => {
+  const i = await input();
+  const r = i.preparedProjection!.variant.metaRegistration!;
+  r.componentsSnapshot = [
+    { type: "HEADER", format: "IMAGE" },
+    {
+      type: "BODY",
+      text: "Shop: {{1}}. Basket: {{2}}. Website: {{3}}. Checkout: {{4}}. Reply STOP to opt out.",
+    },
+  ];
+  r.parameterBindingsSnapshot = {
+    schemaVersion: 1,
+    headerMediaRole: "OUTREACH_COMPOSITE",
+    header: [],
+    body: [
+      { position: 1, variable: "shop.name" },
+      { position: 2, variable: "checkout.itemsSummary" },
+      { position: 3, variable: "shop.websiteUrl" },
+      { position: 4, variable: "checkout.url" },
+    ],
+    buttons: [],
+  };
+  i.variables.shopWebsiteUrl = "https://shop.example";
+  rehash(i);
+  i.headerMedia = {
+    shopId: "shop-1",
+    role: "OUTREACH_COMPOSITE",
+    status: "READY",
+    kind: "R2_DERIVATIVE",
+    httpsUrl: "https://assets.example/composite.jpg",
+  };
+  const ready = renderInitialOutreachPreview(i);
+  assert.equal(ready.kind, "ready");
+  if (ready.kind !== "ready") return;
+  assert.ok(ready.renderedText.includes(i.variables.shopWebsiteUrl));
+  assert.ok(ready.renderedText.includes(i.variables.checkoutUrl));
+  assert.deepEqual(ready.parameters[0], {
+    type: "header",
+    parameters: [{ type: "image", image: { link: i.headerMedia.httpsUrl } }],
+  });
+  for (const role of ["LOGO", "CHECKOUT_PRODUCT"] as const) {
+    i.headerMedia.role = role;
+    assert.equal(renderInitialOutreachPreview(i).kind, "refused");
+  }
+});

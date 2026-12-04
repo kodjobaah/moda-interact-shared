@@ -69,6 +69,8 @@ export function renderInitialOutreachPreview(
     platformFallbackEnabled: false,
     platformFallbackLanguageTag: null,
     headerFormat: image ? "IMAGE" : "TEXT",
+    outreachCompositeHeaderAvailable:
+      input.headerMedia?.role === "OUTREACH_COMPOSITE",
     logger: { warn() {} },
   });
   if (selected.outcome === "unavailable")

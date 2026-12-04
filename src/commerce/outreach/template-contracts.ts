@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RecoveryTemplateHeaderMediaRoleSchema } from "../../recovery-template-bindings.js";
 import { isShopWebsiteUrl } from "../../shop-website-url.js";
 import { hostId, https, ReadyEvaluationSchema } from "./contracts.js";
 import { HashSchema, DateSchema } from "../primitives.js";
@@ -38,9 +39,7 @@ export const FrozenBindingsSchema = z
     localeContentHash: HashSchema.optional(),
     schemaVersion: z.literal(1).optional(),
     promotionTarget: z.enum(["CHECKOUT", "ALTERNATIVE_PRODUCT"]).optional(),
-    headerMediaRole: z
-      .enum(["LOGO", "SQUARE_LOGO", "COVER_IMAGE", "CHECKOUT_PRODUCT"])
-      .optional(),
+    headerMediaRole: RecoveryTemplateHeaderMediaRoleSchema.optional(),
     header: slots.max(1).optional(),
     body: slots.max(10),
     buttons: z
@@ -179,7 +178,7 @@ export const PreparedProjectionSchema = ProjectionSchema.extend({
 });
 export const ReadyMediaSchema = z.strictObject({
   shopId: hostId,
-  role: z.enum(["LOGO", "SQUARE_LOGO", "COVER_IMAGE", "CHECKOUT_PRODUCT"]),
+  role: RecoveryTemplateHeaderMediaRoleSchema,
   status: z.literal("READY"),
   kind: z.literal("R2_DERIVATIVE"),
   httpsUrl: https,
@@ -192,7 +191,9 @@ export const PreparedOutreachBrandSchema = z.strictObject({
   logoHeight: z.number().int().min(1).max(10000).nullable(),
   squareLogoAltText: z.string().max(200).nullable(),
 });
-export const PreparedOutreachBrandMediaItemSchema = ReadyMediaSchema;
+export const PreparedOutreachBrandMediaItemSchema = ReadyMediaSchema.extend({
+  role: z.enum(["LOGO", "SQUARE_LOGO", "COVER_IMAGE", "CHECKOUT_PRODUCT"]),
+});
 export const PreparedOutreachBrandMediaSchema = z.strictObject({
   logo: PreparedOutreachBrandMediaItemSchema.nullable(),
   squareLogo: PreparedOutreachBrandMediaItemSchema.nullable(),

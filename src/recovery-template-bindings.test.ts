@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  hasOutreachCompositeBindings,
   RecoveryPromotionTargetSchema,
   RecoveryTemplateFrozenBindingsSchema,
   RecoveryTemplateHeaderMediaRoleSchema,
@@ -64,6 +65,7 @@ test("preserves all semantic keys and existing ShopBrand media roles", () => {
     "SQUARE_LOGO",
     "COVER_IMAGE",
     "CHECKOUT_PRODUCT",
+    "OUTREACH_COMPOSITE",
   ]);
 });
 
@@ -184,5 +186,74 @@ test("does not enforce business pairings or validate checkout URL content", () =
       buttons: [{ index: 0, subType: "url", variable: "checkout.url" }],
     }).buttons[0]?.variable,
     "checkout.url",
+  );
+});
+
+const compositeBindings = {
+  schemaVersion: 1,
+  headerMediaRole: "OUTREACH_COMPOSITE",
+  header: [],
+  body: [
+    "shop.name",
+    "checkout.itemsSummary",
+    "shop.websiteUrl",
+    "checkout.url",
+  ].map((variable, index) => ({ position: index + 1, variable })),
+  buttons: [],
+};
+
+test("composite role is explicit; no-offer and checkout offers require a complete clickable body", () => {
+  for (const target of [undefined, "CHECKOUT"]) {
+    const bindings = { ...compositeBindings, promotionTarget: target };
+    assert.ok(RecoveryTemplateFrozenBindingsSchema.safeParse(bindings).success);
+    assert.equal(hasOutreachCompositeBindings(bindings), true);
+  }
+  assert.equal(
+    hasOutreachCompositeBindings({
+      ...compositeBindings,
+      promotionTarget: "ALTERNATIVE_PRODUCT",
+    }),
+    false,
+  );
+  for (const variable of [
+    "shop.name",
+    "checkout.itemsSummary",
+    "shop.websiteUrl",
+    "checkout.url",
+  ]) {
+    const body = compositeBindings.body
+      .filter((entry) => entry.variable !== variable)
+      .map((entry, index) => ({ ...entry, position: index + 1 }));
+    assert.equal(
+      hasOutreachCompositeBindings({ ...compositeBindings, body }),
+      false,
+      variable,
+    );
+  }
+  for (const variable of [
+    "shopBrand.logoUrl",
+    "shopBrand.brandName",
+    "checkout.url",
+  ]) {
+    const body = [...compositeBindings.body, { position: 5, variable }];
+    assert.equal(
+      hasOutreachCompositeBindings({ ...compositeBindings, body }),
+      false,
+      variable,
+    );
+  }
+  assert.equal(
+    hasOutreachCompositeBindings({
+      ...compositeBindings,
+      headerMediaRole: "LOGO",
+    }),
+    false,
+  );
+  assert.equal(
+    hasOutreachCompositeBindings({
+      ...compositeBindings,
+      header: [{ position: 1, variable: "shop.name" }],
+    }),
+    false,
   );
 });

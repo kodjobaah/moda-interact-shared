@@ -39,8 +39,7 @@ export type TemplateUnavailableReason =
   | "CHECKOUT_UNTRUSTED"
   | "MEDIA_NOT_READY"
   | "PROMOTION_PRODUCT_URL_UNAVAILABLE";
-export type RecoveryTemplateHeaderMediaRole =
-  "LOGO" | "SQUARE_LOGO" | "COVER_IMAGE" | "CHECKOUT_PRODUCT";
+export type { RecoveryTemplateHeaderMediaRole } from "../../recovery-template-bindings.js";
 export type TextParameter = {
   type: "text";
   text: string;

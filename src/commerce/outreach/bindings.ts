@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import {
+  hasOutreachCompositeBindings,
+  RecoveryTemplateHeaderMediaRoleSchema,
+} from "../../recovery-template-bindings.js";
+import {
   BindingUnavailable,
   isSemanticKey,
   type SemanticKey,
@@ -29,12 +33,8 @@ type FrozenBindings = {
   body: TextBinding[];
   buttons: ButtonBinding[];
 };
-const MEDIA_ROLES: readonly RecoveryTemplateHeaderMediaRole[] = [
-  "LOGO",
-  "SQUARE_LOGO",
-  "COVER_IMAGE",
-  "CHECKOUT_PRODUCT",
-];
+const MEDIA_ROLES: readonly RecoveryTemplateHeaderMediaRole[] =
+  RecoveryTemplateHeaderMediaRoleSchema.options;
 const obj = (value: unknown): value is JsonObject =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 function invalid(): never {
@@ -106,6 +106,11 @@ function parseFrozenBindings(raw: unknown): FrozenBindings {
   if (
     raw.promotionTarget !== undefined &&
     !["CHECKOUT", "ALTERNATIVE_PRODUCT"].includes(String(raw.promotionTarget))
+  )
+    return invalid();
+  if (
+    raw.headerMediaRole === "OUTREACH_COMPOSITE" &&
+    !hasOutreachCompositeBindings(raw)
   )
     return invalid();
   if (!Array.isArray(raw.buttons) || raw.buttons.length > 2) return invalid();

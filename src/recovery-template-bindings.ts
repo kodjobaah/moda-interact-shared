@@ -40,6 +40,7 @@ export const RecoveryTemplateHeaderMediaRoleSchema = z.enum([
   "SQUARE_LOGO",
   "COVER_IMAGE",
   "CHECKOUT_PRODUCT",
+  "OUTREACH_COMPOSITE",
 ]);
 export type RecoveryTemplateHeaderMediaRole = z.infer<
   typeof RecoveryTemplateHeaderMediaRoleSchema
@@ -73,3 +74,44 @@ export const RecoveryTemplateFrozenBindingsSchema = z.strictObject({
 export type RecoveryTemplateFrozenBindings = z.infer<
   typeof RecoveryTemplateFrozenBindingsSchema
 >;
+
+/** Semantic policy for the new proactive composite role. Its raster is never
+ * the sole carrier of checkout details or clickable links. No business rules
+ * are added to the structural Zod wire schema. */
+export function hasOutreachCompositeBindings(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const b = value as Record<string, unknown>;
+  if (
+    b.schemaVersion !== 1 ||
+    b.headerMediaRole !== "OUTREACH_COMPOSITE" ||
+    (b.promotionTarget !== undefined && b.promotionTarget !== "CHECKOUT") ||
+    !Array.isArray(b.header) ||
+    b.header.length !== 0 ||
+    !Array.isArray(b.body) ||
+    b.body.length > 10
+  )
+    return false;
+  const names: string[] = [];
+  for (const [index, entry] of b.body.entries()) {
+    if (
+      !entry ||
+      typeof entry !== "object" ||
+      Array.isArray(entry) ||
+      entry.position !== index + 1 ||
+      typeof entry.variable !== "string" ||
+      !RecoveryTemplateSemanticKeySchema.options.some(
+        (key) => key === entry.variable,
+      ) ||
+      entry.variable.startsWith("shopBrand.") ||
+      entry.variable.startsWith("promotion.")
+    )
+      return false;
+    names.push(entry.variable);
+  }
+  return (
+    names.includes("shop.name") &&
+    ["checkout.itemsSummary", "shop.websiteUrl", "checkout.url"].every(
+      (name) => names.filter((variable) => variable === name).length === 1,
+    )
+  );
+}

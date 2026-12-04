@@ -1,4 +1,5 @@
 import { providerObservationHash } from "./provider-observation.js";
+import { hasOutreachCompositeBindings } from "../../recovery-template-bindings.js";
 import { canonicaliseLanguageTag } from "../../internationalization.js";
 import type { StructuredLogger } from "../../logging/index.js";
 import type {
@@ -100,6 +101,8 @@ export function selectRecoveryAssignment(input: {
   platformFallbackLanguageTag: string | null;
   headerFormat?: "TEXT" | "IMAGE";
   checkoutProductHeaderAvailable?: boolean;
+  /** Opt in only from a host that can prepare and verify the new composite. */
+  outreachCompositeHeaderAvailable?: boolean;
   hasCustomerFirstName?: boolean;
   logger: Pick<StructuredLogger, "warn">;
 }): AssignmentSelection {
@@ -152,10 +155,28 @@ export function selectRecoveryAssignment(input: {
   let initialBindingFailure: "BINDINGS_INVALID" | "DEFINITION_UNAVAILABLE" =
     "DEFINITION_UNAVAILABLE";
   let rejectedInitialBinding = false;
+  const supportedCandidates = input.variants.filter((row) => {
+    const registration = row.metaRegistration;
+    const bindings = registration?.parameterBindingsSnapshot;
+    if (bindings?.headerMediaRole !== "OUTREACH_COMPOSITE") return true;
+    return (
+      input.outreachCompositeHeaderAvailable === true &&
+      input.headerFormat === "IMAGE" &&
+      input.promotionTarget !== "ALTERNATIVE_PRODUCT" &&
+      hasOutreachCompositeBindings(bindings) &&
+      Array.isArray(registration?.componentsSnapshot) &&
+      registration.componentsSnapshot.some(
+        (component) =>
+          component != null &&
+          component.type === "HEADER" &&
+          component.format === "IMAGE",
+      )
+    );
+  });
   const initialCandidates =
     input.stage !== "INITIAL"
-      ? input.variants
-      : input.variants.filter((row) => {
+      ? supportedCandidates
+      : supportedCandidates.filter((row) => {
           const registration = row.metaRegistration;
           if (!registration) return true;
           const bindings = registration?.parameterBindingsSnapshot;
@@ -225,6 +246,7 @@ export function selectRecoveryAssignment(input: {
                 (mediaRole === "LOGO" ||
                   mediaRole === "SQUARE_LOGO" ||
                   mediaRole === "COVER_IMAGE" ||
+                  mediaRole === "OUTREACH_COMPOSITE" ||
                   (mediaRole === "CHECKOUT_PRODUCT" &&
                     input.checkoutProductHeaderAvailable !== false))
               : headerKind === "TEXT" && mediaRole === undefined;
