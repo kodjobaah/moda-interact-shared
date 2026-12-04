@@ -1,0 +1,2 @@
+# Preserve the upstream license bytes for the build-time integrity gate.
+/assets/recovery-composite/LICENSE.txt text eol=lf

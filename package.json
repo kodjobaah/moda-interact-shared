@@ -152,7 +152,7 @@
     "src/woocommerce/__fixtures__/woo-restore-v1.json"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "npm run test:composite-font-assets && tsup",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "test:arch020-external-contracts": "tsx --test src/commerce/external-contracts.test.ts",
@@ -162,6 +162,7 @@
     "validate:merchant-communications-node": "npm run build && node scripts/validate-merchant-communications-node.mjs",
     "validate:testing-node": "npm run build && node scripts/validate-testing-node.mjs",
     "validate:testing-node-live": "npm run build && node scripts/validate-testing-node-live.mjs",
+    "test:composite-font-assets": "tsx --test src/commerce/presentation/node/composite-font-assets.test.ts",
     "prepack": "npm run build",
     "validate:commerce-entrypoints": "node scripts/validate-commerce-entrypoints.mjs",
     "validate:arch023-shared-entrypoints": "npm run build && node scripts/validate-arch023-shared-entrypoints.mjs",

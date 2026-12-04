@@ -14,6 +14,7 @@ import { stableJson } from "../wrapper-projection.js";
 import {
   COMPOSITE_FONT_RESOURCE_V2,
   loadCompositeFontAssets,
+  verifyCompositeFontAssets,
 } from "./composite-font-assets.js";
 import { renderCompositeRaster } from "./composite-raster.js";
 import { RecoveryCompositeRenderError } from "./composite-render-errors.js";
@@ -84,6 +85,15 @@ export function createRecoveryCompositeImageRendererV2(options: {
       profileSha256,
     });
   let assets: ReturnType<typeof loadCompositeFontAssets> | undefined;
+  const loadFont = async () => {
+    if (!options.assetsDirectory) return loadCompositeFontAssets();
+    // Explicit host overrides are outside the release-verified package boundary.
+    try {
+      return await verifyCompositeFontAssets(options.assetsDirectory);
+    } catch {
+      throw new RecoveryCompositeRenderError("FONT_UNAVAILABLE");
+    }
+  };
   return {
     identity,
     async render(
@@ -110,7 +120,7 @@ export function createRecoveryCompositeImageRendererV2(options: {
           profile,
           { fontSize: profile.fontSize, spacing: profile.textLineSpacingPt },
           identity.runtime.jpeg,
-          () => (assets ??= loadCompositeFontAssets(options.assetsDirectory)),
+          () => (assets ??= loadFont()),
         );
         return {
           ...rendered,

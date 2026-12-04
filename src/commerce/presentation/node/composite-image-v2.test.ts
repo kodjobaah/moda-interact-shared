@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import sharp from "sharp";
 import {
   consumerProfileA as A,
@@ -17,6 +21,7 @@ import {
   type RecoveryCompositePreparationDependenciesV2,
 } from "./composite-image-v2.js";
 import { stableJson } from "../wrapper-projection.js";
+import { loadCompositeFontAssets } from "./composite-font-assets.js";
 import type { BrandR2Transport } from "./r2-writer.js";
 async function harness(profile = A, product = true) {
   const f = await fixtureV2(profile, product),
@@ -164,6 +169,42 @@ test("same renderer code handles left and top/centered layouts with distinct dim
       profileSha256: (await fixtureV2(B)).profileSha256,
     }).runtimeSha256,
   );
+});
+test("formatting-only font override preserves rendered bytes and pinned provenance", async () => {
+  const assets = await loadCompositeFontAssets();
+  const directory = await mkdtemp(join(tmpdir(), "moda-composite-render-"));
+  try {
+    await cp(dirname(assets.fontfile), directory, { recursive: true });
+    const coveragePath = join(directory, "coverage.json");
+    const points = JSON.parse(await readFile(coveragePath, "utf8")) as number[];
+    await writeFile(
+      coveragePath,
+      `${JSON.stringify([...points].reverse(), null, 2)}\n`,
+    );
+    const assetsDirectory = pathToFileURL(`${directory}${sep}`);
+    const f = await fixtureV2(A, false);
+    const options = { profile: A, profileSha256: f.profileSha256 };
+    const bundled = createRecoveryCompositeImageRendererV2(options);
+    const override = createRecoveryCompositeImageRendererV2({
+      ...options,
+      assetsDirectory,
+    });
+    assert.deepEqual(override.identity, bundled.identity);
+    const expected = await bundled.render(f);
+    const actual = await override.render(f);
+    assert.equal(actual.fontResourceSha256, expected.fontResourceSha256);
+    assert.deepEqual(actual.image.bytes, expected.image.bytes);
+
+    points[0] = 0x20000;
+    await writeFile(coveragePath, JSON.stringify(points));
+    const changed = createRecoveryCompositeImageRendererV2({
+      ...options,
+      assetsDirectory,
+    });
+    await assert.rejects(changed.render(f), { code: "FONT_UNAVAILABLE" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 test("V2 technical source/profile/glyph/overflow checks never choose another profile or shrink text", async () => {
   const f = await fixtureV2(A, false),
