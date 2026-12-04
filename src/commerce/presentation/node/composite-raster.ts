@@ -48,13 +48,13 @@ export type CompositeRasterGeometry = {
 };
 export async function renderCompositeRaster(
   input: {
-    logoBytes: Buffer;
+    logoBytes: Buffer | null;
     productBytes?: Buffer | null;
     signal?: AbortSignal;
   },
   provenance: {
     headerText: string;
-    logo: { contentSha256: string };
+    logo: { contentSha256: string } | null;
     product: { contentSha256: string } | null;
   },
   geometry: CompositeRasterGeometry,
@@ -63,10 +63,12 @@ export async function renderCompositeRaster(
   loadFont: () => Promise<{ fontfile: string; coverage: Set<number> }>,
 ) {
   if (
-    !Buffer.isBuffer(input.logoBytes) ||
-    !input.logoBytes.length ||
-    input.logoBytes.length > SHOP_BRAND_MAX_SOURCE_BYTES ||
-    hash(input.logoBytes) !== provenance.logo.contentSha256 ||
+    (provenance.logo === null
+      ? input.logoBytes !== null
+      : !Buffer.isBuffer(input.logoBytes) ||
+        !input.logoBytes.length ||
+        input.logoBytes.length > SHOP_BRAND_MAX_SOURCE_BYTES ||
+        hash(input.logoBytes) !== provenance.logo.contentSha256) ||
     (provenance.product === null
       ? input.productBytes != null
       : !Buffer.isBuffer(input.productBytes) ||
@@ -85,20 +87,22 @@ export async function renderCompositeRaster(
     )
   )
     return fail("UNSUPPORTED_HEADER");
-  const logoType =
-    input.logoBytes.subarray(0, 2).toString("hex") === "ffd8"
-      ? "image/jpeg"
-      : input.logoBytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
-        ? "image/png"
-        : null;
+  if (input.logoBytes) {
+    const logoType =
+      input.logoBytes.subarray(0, 2).toString("hex") === "ffd8"
+        ? "image/jpeg"
+        : input.logoBytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
+          ? "image/png"
+          : null;
+    if (!logoType) return fail("SOURCE_IDENTITY_INVALID");
+    await verifyEncodedBrandImage(input.logoBytes, logoType);
+    check(input.signal);
+  }
   if (
-    !logoType ||
-    (input.productBytes &&
-      input.productBytes.subarray(0, 2).toString("hex") !== "ffd8")
+    input.productBytes &&
+    input.productBytes.subarray(0, 2).toString("hex") !== "ffd8"
   )
     return fail("SOURCE_IDENTITY_INVALID");
-  await verifyEncodedBrandImage(input.logoBytes, logoType);
-  check(input.signal);
   if (input.productBytes) {
     await verifyEncodedBrandImage(input.productBytes, "image/jpeg");
     check(input.signal);
@@ -142,20 +146,25 @@ export async function renderCompositeRaster(
     bounds.height > geometry.textHeight
   )
     return fail("HEADER_OVERFLOW");
-  const logo = await imageOperation(
-    sharp(input.logoBytes, { limitInputPixels: 40_000_000, failOn: "error" })
-      .resize(geometry.logoWidth, geometry.logoHeight, {
-        fit: "contain",
-        background: "#ffffff",
-      })
-      .flatten({ background: "#ffffff" })
-      .png(),
-    input.signal,
-  );
-  const overlays: OverlayOptions[] = [
-    { input: logo, left: geometry.logoLeft, top: geometry.logoTop },
-    { input: text, left: geometry.textLeft, top: geometry.textTop },
-  ];
+  const overlays: OverlayOptions[] = [];
+  if (input.logoBytes) {
+    const logo = await imageOperation(
+      sharp(input.logoBytes, { limitInputPixels: 40_000_000, failOn: "error" })
+        .resize(geometry.logoWidth, geometry.logoHeight, {
+          fit: "contain",
+          background: "#ffffff",
+        })
+        .flatten({ background: "#ffffff" })
+        .png(),
+      input.signal,
+    );
+    overlays.push({
+      input: logo,
+      left: geometry.logoLeft,
+      top: geometry.logoTop,
+    });
+  }
+  overlays.push({ input: text, left: geometry.textLeft, top: geometry.textTop });
   if (input.productBytes) {
     const product = await imageOperation(
       sharp(input.productBytes, {

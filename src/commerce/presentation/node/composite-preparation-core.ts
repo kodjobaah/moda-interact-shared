@@ -1,14 +1,6 @@
 import { createHash } from "node:crypto";
-import { isIP } from "node:net";
-import {
-  ConversationPreparedBrandImageSchema,
-  type ConversationBrandImageOrigin,
-  type ConversationPreparedBrandImage,
-} from "../brand-image.js";
-import {
-  ConversationPreparedProductImageSchema,
-  type ConversationPreparedProductImage,
-} from "../product-image.js";
+import type { ConversationPreparedBrandImage } from "../brand-image.js";
+import type { ConversationPreparedProductImage } from "../product-image.js";
 import { stableJson } from "../wrapper-projection.js";
 import type { VerifiedBrandImage } from "./contracts.js";
 import { ShopBrandMediaError } from "./contracts.js";
@@ -21,7 +13,7 @@ import {
   type BrandR2Transport,
 } from "./r2-writer.js";
 import { createShopBrandPublicMediaProbe } from "./public-probe.js";
-import { isPublicIpAddress } from "./network-policy.js";
+import { configuredCompositeOrigin } from "./composite-public-origin.js";
 import { verifyEncodedBrandImage } from "./metadata-verifier.js";
 import type {
   RecoveryCompositePreparationInput,
@@ -41,7 +33,7 @@ export type CompositeCoreProvenance = {
       sourceFingerprint: string;
     };
     contentSha256: string;
-  };
+  } | null;
   product: {
     shopId: string;
     platform: string;
@@ -69,11 +61,11 @@ export type CompositeCoreResult<I> =
       durationMs: number;
     };
 export type CompositeCoreStrategy<P, R, I> = {
-  namespace: "v2";
+  objectKey(p: P, tenant: string, identity: string, content: string): string;
   parseProvenance(raw: unknown): P;
   render(input: {
     provenance: P;
-    logoBytes: Buffer;
+    logoBytes: Buffer | null;
     productBytes: Buffer | null;
     signal?: AbortSignal;
   }): Promise<R>;
@@ -87,8 +79,9 @@ export type CompositeCoreStrategy<P, R, I> = {
   ): import("../brand-image.js").ConversationPreparedBrandImage;
   parseProduct(raw: unknown): ConversationPreparedProductImage;
   productKey(
-    p: CompositeCoreProvenance["product"] & {},
+    p: NonNullable<CompositeCoreProvenance["product"]>,
     image: ConversationPreparedProductImage,
+    provenance: P,
   ): string;
 };
 const hash = (value: string | Buffer) =>
@@ -120,39 +113,18 @@ function bounded<T>(
       );
   });
 }
-function configuredOrigin(value: string): string | null {
-  try {
-    const url = new URL(value),
-      host = url.hostname.replace(/^\[|\]$/g, "");
-    if (
-      url.protocol !== "https:" ||
-      value !== url.origin ||
-      url.username ||
-      url.password ||
-      url.port ||
-      url.search ||
-      url.hash ||
-      host === "localhost" ||
-      host.endsWith(".localhost") ||
-      (isIP(host) && !isPublicIpAddress(host))
-    )
-      return null;
-    return url.origin;
-  } catch {
-    return null;
-  }
-}
 export async function prepareCompositeImageCore<
   P extends CompositeCoreProvenance,
   R extends CompositeCoreRendered,
   I extends { publicUrl: string },
 >(
-  input: Omit<RecoveryCompositePreparationInput, "provenance"> & {
+  input: Omit<RecoveryCompositePreparationInput, "logo"> & {
+    logo: ConversationPreparedBrandImage | null;
     provenance: P;
   },
   deps: Pick<
     RecoveryCompositePreparationDependencies,
-    "fetcher" | "transportFactory" | "probe" | "now"
+    "fetcher" | "transportFactory" | "probe" | "now" | "onError"
   >,
   strategy: CompositeCoreStrategy<P, R, I>,
   startedAt?: number,
@@ -183,7 +155,7 @@ export async function prepareCompositeImageCore<
     input.signal?.aborted
   )
     return omitted("MEDIA_DEADLINE");
-  const origin = configuredOrigin(input.publicOrigin);
+  const origin = configuredCompositeOrigin(input.publicOrigin);
   try {
     const endpoint = new URL(input.r2.endpoint);
     if (
@@ -198,57 +170,61 @@ export async function prepareCompositeImageCore<
       endpoint.hash
     )
       return omitted("CONFIGURATION_UNAVAILABLE");
-  } catch {
+  } catch (error) {
+    deps.onError?.({ stage, error });
     return omitted("CONFIGURATION_UNAVAILABLE");
   }
   let parsed: P;
   try {
     parsed = strategy.parseProvenance(input.provenance);
-  } catch {
+  } catch (error) {
+    deps.onError?.({ stage, error });
     return omitted("UNSAFE_IMAGE_SOURCE");
   }
   const provenance = { data: parsed };
-  let logo: ReturnType<typeof ConversationPreparedBrandImageSchema.safeParse>;
+  let logo: ConversationPreparedBrandImage | null = null;
+  let product: ConversationPreparedProductImage | null = null;
   try {
-    logo = { success: true, data: strategy.parseLogo(input.logo) };
-  } catch {
+    const expectedLogo = provenance.data.logo;
+    if (expectedLogo === null) {
+      if (input.logo !== null) return omitted("SOURCE_IDENTITY_INVALID");
+    } else {
+      if (!input.logo) return omitted("SOURCE_IDENTITY_INVALID");
+      logo = strategy.parseLogo(input.logo);
+      if (
+        stableJson(logo.origin) !== stableJson(expectedLogo.origin) ||
+        logo.contentSha256 !== expectedLogo.contentSha256 ||
+        logo.publicOrigin !== origin
+      )
+        return omitted("SOURCE_IDENTITY_INVALID");
+    }
+  } catch (error) {
+    deps.onError?.({ stage, error });
     return omitted("UNSAFE_IMAGE_SOURCE");
   }
-  if (!logo.success) return omitted("UNSAFE_IMAGE_SOURCE");
-  if (
-    stableJson(logo.data.origin) !== stableJson(provenance.data.logo.origin) ||
-    logo.data.contentSha256 !== provenance.data.logo.contentSha256 ||
-    logo.data.publicOrigin !== origin
-  )
-    return omitted("SOURCE_IDENTITY_INVALID");
-  let product: ConversationPreparedProductImage | null = null;
-  if (provenance.data.product === null) {
-    if (input.product !== null) return omitted("SOURCE_IDENTITY_INVALID");
-  } else {
-    if (!input.product) return omitted("SOURCE_IDENTITY_INVALID");
-    let p: ReturnType<typeof ConversationPreparedProductImageSchema.safeParse>;
-    try {
-      p = { success: true, data: strategy.parseProduct(input.product.image) };
-    } catch {
-      return omitted("SOURCE_IDENTITY_INVALID");
-    }
+  try {
     const expected = provenance.data.product;
-    if (
-      !p.success ||
-      input.product.platform !== expected.platform ||
-      p.data.shopId !== expected.shopId ||
-      p.data.productId !== expected.productId ||
-      p.data.variantId !== expected.variantId ||
-      p.data.contentSha256 !== expected.contentSha256
-    )
-      return omitted("SOURCE_IDENTITY_INVALID");
-    const expectedKey = strategy.productKey(expected, p.data);
-    if (
-      p.data.objectKey !== expectedKey ||
-      p.data.publicUrl !== `${origin}/${expectedKey}`
-    )
-      return omitted("SOURCE_IDENTITY_INVALID");
-    product = p.data;
+    if (expected === null) {
+      if (input.product !== null) return omitted("SOURCE_IDENTITY_INVALID");
+    } else {
+      if (!input.product) return omitted("SOURCE_IDENTITY_INVALID");
+      const p = strategy.parseProduct(input.product.image);
+      const expectedKey = strategy.productKey(expected, p, provenance.data);
+      if (
+        input.product.platform !== expected.platform ||
+        p.shopId !== expected.shopId ||
+        p.productId !== expected.productId ||
+        p.variantId !== expected.variantId ||
+        p.contentSha256 !== expected.contentSha256 ||
+        p.objectKey !== expectedKey ||
+        p.publicUrl !== `${origin}/${expectedKey}`
+      )
+        return omitted("SOURCE_IDENTITY_INVALID");
+      product = p;
+    }
+  } catch (error) {
+    deps.onError?.({ stage, error });
+    return omitted("SOURCE_IDENTITY_INVALID");
   }
   const controller = new AbortController(),
     abort = () => controller.abort();
@@ -286,7 +262,7 @@ export async function prepareCompositeImageCore<
         throw new RecoveryCompositeRenderError("SOURCE_IDENTITY_INVALID");
       return fetched.bytes;
     };
-    const logoBytes = await fetchSource(logo.data);
+    const logoBytes = logo ? await fetchSource(logo) : null;
     check();
     const productBytes = product ? await fetchSource(product) : null;
     check();
@@ -326,7 +302,12 @@ export async function prepareCompositeImageCore<
       throw new RecoveryCompositeRenderError("IMAGE_TRANSFORM_FAILED");
     const tenantSha256 = hash(provenance.data.shopId),
       renderIdentitySha256 = strategy.renderIdentity(provenance.data);
-    const objectKey = `conversation-composites/${strategy.namespace}/${tenantSha256}/${renderIdentitySha256}/${verified.contentSha256}.jpg`;
+    const objectKey = strategy.objectKey(
+      provenance.data,
+      tenantSha256,
+      renderIdentitySha256,
+      verified.contentSha256,
+    );
     const prepared = strategy.prepareOutput({
       schemaVersion: 1,
       provenance: provenance.data,
@@ -385,6 +366,7 @@ export async function prepareCompositeImageCore<
       textBounds: rendered.textBounds,
     };
   } catch (error) {
+    deps.onError?.({ stage, error });
     if (
       controller.signal.aborted ||
       error instanceof Deadline ||
@@ -411,8 +393,8 @@ export async function prepareCompositeImageCore<
     input.signal?.removeEventListener("abort", abort);
     try {
       transport?.close?.();
-    } catch {
-      /* Cleanup cannot alter bounded outcome. */
+    } catch (error) {
+      deps.onError?.({ stage, error });
     }
   }
 }

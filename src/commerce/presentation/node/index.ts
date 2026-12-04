@@ -15,3 +15,10 @@ export type {
   RecoveryCompositePreparationStage,
   RecoveryCompositeOmission,
 } from "./composite-preparation-types.js";
+
+export * from "./outreach-merchant-site.js";
+export * from "./outreach-product-object-key.js";
+export * from "./outreach-composite-contracts.js";
+export * from "./outreach-composite-provenance.js";
+export * from "./outreach-composite-renderer.js";
+export * from "./outreach-composite-image.js";

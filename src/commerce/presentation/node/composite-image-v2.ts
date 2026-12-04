@@ -97,18 +97,21 @@ export async function prepareRecoveryCompositeImageV2(
       { ...input, provenance: p },
       deps,
       {
-        namespace: "v2",
+        objectKey: (_q, tenant, identity, content) =>
+          `conversation-composites/v2/${tenant}/${identity}/${content}.jpg`,
         parseLogo: readCompositeBrandSourceV2,
         parseProduct: readCompositeProductSourceV2,
         productKey: (q) =>
           `conversation-products/v1/${hash(q.shopId)}/${hash(stableJson({ productId: q.productId, variantId: q.variantId }))}/${q.contentSha256}.jpg`,
         parseProvenance: (raw) =>
           RecoveryCompositeProvenanceV2Schema.parse(raw),
-        render: (args) =>
-          (
+        render: (args) => {
+          if (!args.logoBytes) throw new Error("COMPOSITE_LOGO_MISSING");
+          return (
             deps.renderer ??
             createRecoveryCompositeImageRendererV2({ profile, profileSha256 })
-          ).render(args),
+          ).render({ ...args, logoBytes: args.logoBytes });
+        },
         dimensions: (q) => ({
           width: q.profile.canvasWidth,
           height:

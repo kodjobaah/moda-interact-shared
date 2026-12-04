@@ -37,4 +37,9 @@ export type RecoveryCompositePreparationDependencies = {
   transportFactory?: (credentials: ShopBrandR2Credentials) => BrandR2Transport;
   probe?: PublicMediaProbe;
   now?: () => number;
+  /** Optional host structured-logging boundary; must not throw or serialize raw credentials. */
+  onError?: (input: {
+    stage: RecoveryCompositePreparationStage;
+    error: unknown;
+  }) => void;
 };
