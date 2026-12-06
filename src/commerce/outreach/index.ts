@@ -54,3 +54,9 @@ export { renderStudioInitialOutreachPreview } from "./render.js";
 export { selectSendableOutreachOffer } from "./sendable-offer.js";
 export type { SendableOutreachOffer } from "./sendable-offer.js";
 export { purposeFor } from "./selection.js";
+
+export {
+  customerOutreachLocale,
+  proactiveOutreachLanguageOrder,
+  supportedOutreachLocale,
+} from "./recipient-language.js";
