@@ -162,6 +162,42 @@ for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const) {
   }
 }
 
+test("centres the rendered shop name vertically beside the logo", async () => {
+  const h = await harness("SHOPIFY", true);
+  const result = await prepareRecoveryOutreachCompositeImageV1(h.input, h.deps);
+  assert.equal(result.kind, "READY");
+  const output = h.output();
+  assert.ok(output);
+  const pixels = await sharp(output)
+    .extract({
+      left: profile.textLeft,
+      top: profile.textTop,
+      width: profile.textWidth,
+      height: profile.textHeight,
+    })
+    .raw()
+    .toBuffer();
+
+  const textRows = [];
+  const rowBytes = profile.textWidth * 3;
+  for (let row = 0; row < profile.textHeight; row++) {
+    if (
+      pixels
+        .subarray(row * rowBytes, (row + 1) * rowBytes)
+        .some((channel) => channel < 64)
+    ) {
+      textRows.push(profile.textTop + row);
+    }
+  }
+  assert.ok(textRows.length > 0);
+  const textCentre = (textRows[0]! + textRows.at(-1)!) / 2;
+  const logoCentre = profile.logoTop + profile.logoHeight / 2;
+  assert.ok(
+    Math.abs(textCentre - logoCentre) <= 3,
+    `Text centre: ${textCentre}; logo centre: ${logoCentre}`,
+  );
+});
+
 test("the storefront URL does not affect the rendered header", async () => {
   const rendered: Buffer[] = [];
   for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const) {

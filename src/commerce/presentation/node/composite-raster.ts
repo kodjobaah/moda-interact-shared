@@ -58,7 +58,11 @@ export async function renderCompositeRaster(
     product: { contentSha256: string } | null;
   },
   geometry: CompositeRasterGeometry,
-  typography: { fontSize: number; spacing: number },
+  typography: {
+    fontSize: number;
+    spacing: number;
+    alignTextToLogo?: boolean;
+  },
   encoding: { quality: number; mozjpeg: boolean; chromaSubsampling: string },
   loadFont: () => Promise<{ fontfile: string; coverage: Set<number> }>,
 ) {
@@ -164,7 +168,19 @@ export async function renderCompositeRaster(
       top: geometry.logoTop,
     });
   }
-  overlays.push({ input: text, left: geometry.textLeft, top: geometry.textTop });
+  const textTop =
+    typography.alignTextToLogo && input.logoBytes
+      ? Math.max(
+          geometry.textTop,
+          Math.min(
+            Math.round(
+              geometry.logoTop + (geometry.logoHeight - bounds.height) / 2,
+            ),
+            geometry.textTop + geometry.textHeight - bounds.height,
+          ),
+        )
+      : geometry.textTop;
+  overlays.push({ input: text, left: geometry.textLeft, top: textTop });
   if (input.productBytes) {
     const product = await imageOperation(
       sharp(input.productBytes, {

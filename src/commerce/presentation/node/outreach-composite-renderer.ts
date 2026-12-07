@@ -26,6 +26,7 @@ export function getRecoveryOutreachCompositeRuntimeIdentityV1(input: {
     rendererVersion: "RECOVERY_OUTREACH_COMPOSITE_V1",
     absentLogoLayout: "UNION_OF_HEADER_SLOTS",
     headerTextPolicy: "SHOP_NAME_ONLY",
+    headerTextAlignment: "LOGO_CENTER_WITHIN_TEXT_SLOT",
     productRequired: true,
   });
   return Object.freeze({
@@ -75,7 +76,11 @@ export function createRecoveryOutreachCompositeRendererV1(options: {
           product: p.product,
         },
         outreachCompositeGeometry(profile, p.logo !== null),
-        { fontSize: profile.fontSize, spacing: profile.textLineSpacingPt },
+        {
+          fontSize: profile.fontSize,
+          spacing: profile.textLineSpacingPt,
+          alignTextToLogo: true,
+        },
         identity.runtime.jpeg,
         () => (font ??= loadCompositeFontAssets()),
       );
