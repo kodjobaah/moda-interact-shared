@@ -77,12 +77,11 @@ function merchantSite(site: string) {
   const url = new URL(site.includes("://") ? site : `https://${site}`);
   if (url.search || url.hash || url.username || url.password || url.port)
     return invalid();
-  return { segment, domain: url.hostname, display: url.href.replace(/\/$/, "") };
+  return { segment, domain: url.hostname };
 }
 export function outreachCompositeHeaderText(
   p: RecoveryOutreachCompositeContextV1,
 ): string {
-  const site = merchantSite(p.shopSite);
   if (
     !p.shopName.trim() ||
     p.shopName !== p.shopName.trim() ||
@@ -90,9 +89,7 @@ export function outreachCompositeHeaderText(
     /[\x00-\x1f\x7f]/.test(p.shopName)
   )
     return invalid();
-  return p.shopName === site.display
-    ? site.display
-    : `${p.shopName}\n${site.display}`;
+  return p.shopName;
 }
 
 export function readRecoveryOutreachCompositeProvenanceV1(

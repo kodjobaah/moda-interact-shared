@@ -162,6 +162,29 @@ for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const) {
   }
 }
 
+test("the storefront URL does not affect the rendered header", async () => {
+  const rendered: Buffer[] = [];
+  for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const) {
+    const h = await harness(platform);
+    const result = await prepareRecoveryOutreachCompositeImageV1(h.input, h.deps);
+    assert.equal(result.kind, "READY");
+    const output = h.output();
+    assert.ok(output);
+    rendered.push(
+      await sharp(output)
+        .extract({
+          left: 0,
+          top: 0,
+          width: profile.canvasWidth,
+          height: profile.headerOnlyHeight,
+        })
+        .raw()
+        .toBuffer(),
+    );
+  }
+  assert.deepEqual(rendered[0], rendered[1]);
+});
+
 test("all six outreach purposes are supported and frozen into distinct identities", async () => {
   const h = await harness();
   const r = await prepareRecoveryOutreachCompositeImageV1(h.input, h.deps);

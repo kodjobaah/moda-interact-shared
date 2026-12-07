@@ -25,6 +25,7 @@ export function getRecoveryOutreachCompositeRuntimeIdentityV1(input: {
     schemaVersion: 1,
     rendererVersion: "RECOVERY_OUTREACH_COMPOSITE_V1",
     absentLogoLayout: "UNION_OF_HEADER_SLOTS",
+    headerTextPolicy: "SHOP_NAME_ONLY",
     productRequired: true,
   });
   return Object.freeze({
