@@ -184,6 +184,28 @@ for (const stage of ["INITIAL", "FOLLOW_UP"] as const) {
       }).outcome,
       "unavailable",
     );
+    registration.componentsSnapshot[1] = {
+      type: "BODY",
+      text: "Your checkout is waiting. Basket: {{1}}. Website: {{2}}. Checkout: {{3}}. Reply STOP to opt out.",
+    };
+    registration.lastObservedContentHash = providerObservationHash(
+      registration.componentsSnapshot,
+    )!;
+    registration.parameterBindingsSnapshot.body =
+      registration.parameterBindingsSnapshot.body
+        .slice(1)
+        .map((entry, index) => ({
+          ...entry,
+          position: index + 1,
+        }));
+    assert.equal(
+      selectRecoveryAssignment({
+        ...query,
+        outreachCompositeHeaderAvailable: true,
+      }).outcome,
+      "selected",
+    );
+    assert.equal(selectRecoveryAssignment(query).outcome, "unavailable");
     registration.parameterBindingsSnapshot.body.pop();
     assert.equal(
       selectRecoveryAssignment({

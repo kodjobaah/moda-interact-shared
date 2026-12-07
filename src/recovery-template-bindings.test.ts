@@ -215,8 +215,17 @@ test("composite role is explicit; no-offer and checkout offers require a complet
     }),
     false,
   );
+  assert.equal(
+    hasOutreachCompositeBindings({
+      ...compositeBindings,
+      body: compositeBindings.body.slice(1).map((entry, index) => ({
+        ...entry,
+        position: index + 1,
+      })),
+    }),
+    true,
+  );
   for (const variable of [
-    "shop.name",
     "checkout.itemsSummary",
     "shop.websiteUrl",
     "checkout.url",

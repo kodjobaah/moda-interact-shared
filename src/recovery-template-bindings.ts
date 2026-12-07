@@ -108,10 +108,7 @@ export function hasOutreachCompositeBindings(value: unknown): boolean {
       return false;
     names.push(entry.variable);
   }
-  return (
-    names.includes("shop.name") &&
-    ["checkout.itemsSummary", "shop.websiteUrl", "checkout.url"].every(
-      (name) => names.filter((variable) => variable === name).length === 1,
-    )
+  return ["checkout.itemsSummary", "shop.websiteUrl", "checkout.url"].every(
+    (name) => names.filter((variable) => variable === name).length === 1,
   );
 }

@@ -214,13 +214,6 @@ export function selectRecoveryAssignment(input: {
           )
             ? ((bindings as Record<string, unknown>).body as unknown[])
             : [];
-          const identifiesShop = bodyBindings.some(
-            (entry) =>
-              entry &&
-              typeof entry === "object" &&
-              !Array.isArray(entry) &&
-              (entry as Record<string, unknown>).variable === "shop.name",
-          );
           const bodyVariables = bodyBindings.flatMap((entry) =>
             entry &&
             typeof entry === "object" &&
@@ -257,7 +250,8 @@ export function selectRecoveryAssignment(input: {
           return (
             target === input.promotionTarget &&
             headerMatches &&
-            identifiesShop &&
+            (bodyVariables.includes("shop.name") ||
+              mediaRole === "OUTREACH_COMPOSITE") &&
             checkoutOfferBindingMatches
           );
         });
