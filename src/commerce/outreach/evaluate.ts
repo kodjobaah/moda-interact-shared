@@ -141,7 +141,7 @@ export async function evaluateInitialOutreach(
     toolActivity: activity,
   });
   try {
-    if (bytes(raw) > 131072) return refuse("INPUT_INVALID");
+    if (bytes(raw) > 131072) return refuse("RESULT_TOO_LARGE");
     input = InitialOutreachEvaluationInputSchema.parse(raw);
   } catch (error) {
     try {
@@ -268,7 +268,7 @@ export async function evaluateInitialOutreach(
         platform: input.platform,
         signal: ports.signal,
       } as InitialOutreachToolCall);
-      if (bytes(value) > 32768) throw new OutreachRefusal("INVALID_RESULT");
+      if (bytes(value) > 32768) throw new OutreachRefusal("RESULT_TOO_LARGE");
       const parsed = CommerceToolOutputs[name].parse(value);
       if ("outcome" in parsed)
         throw new OutreachRefusal("PROVIDER_UNAVAILABLE");

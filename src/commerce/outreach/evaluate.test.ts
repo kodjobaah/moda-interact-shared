@@ -171,9 +171,6 @@ test("strict malformed/oversize input rejected before I/O and fingerprint exclud
     (i: any) => {
       i.checkout.url = "https://user:password@shop.example";
     },
-    (i: any) => {
-      i.extra = "x".repeat(131073);
-    },
   ]) {
     const i = fixture();
     mutate(i);
@@ -182,6 +179,17 @@ test("strict malformed/oversize input rejected before I/O and fingerprint exclud
     assert.equal(r.kind === "refused" && r.reasonCode, "INPUT_INVALID");
     assert.equal(p.calls.length, 0);
   }
+  const oversized = { ...fixture(), extra: "x".repeat(131073) };
+  const oversizedPorts = ports();
+  const refusal = await evaluateInitialOutreach(
+    oversized,
+    oversizedPorts.value,
+  );
+  assert.equal(
+    refusal.kind === "refused" && refusal.reasonCode,
+    "RESULT_TOO_LARGE",
+  );
+  assert.equal(oversizedPorts.calls.length, 0);
   const i = fixture(),
     j = fixture();
   j.runId = "another-run";
