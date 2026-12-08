@@ -21,6 +21,11 @@ export {
   evaluateInitialOutreachPreview,
 } from "./evaluate.js";
 export { fingerprintInitialOutreachBasket } from "./reconcile.js";
+export {
+  evaluatePurchaseDiscount,
+  requiresCheckoutValidation,
+} from "./eligibility.js";
+export { selectInitialOutreachOffers } from "./combinations.js";
 export { renderInitialOutreachPreview } from "./render.js";
 export {
   selectRecoveryAssignment,

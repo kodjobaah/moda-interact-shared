@@ -54,6 +54,16 @@ const disabled = new Set([
 type Line = DiscountEvaluationPurchase["lines"][number];
 type Offer = z.infer<typeof CommerceOfferSchema>;
 type Details = z.infer<typeof CommerceDiscountDetailsSchema>;
+const checkoutValidationRequired = "CHECKOUT_VALIDATION_REQUIRED";
+
+export function requiresCheckoutValidation(
+  eligibility: DiscountEligibilityDecision,
+): boolean {
+  return (
+    eligibility.verdict === "UNVERIFIABLE" &&
+    eligibility.reasonCodes.includes(checkoutValidationRequired)
+  );
+}
 function decision(
   offerId: string,
   verdict: DiscountEligibilityDecision["verdict"],
@@ -195,6 +205,7 @@ export function evaluatePurchaseDiscount(input: {
   offerFromOptions: Offer | null;
   details: Details | null;
   evaluatedAt: Date;
+  allowCheckoutValidation?: boolean;
 }): DiscountEligibilityDecision {
   const { purchase, offerFromOptions: option, details } = input;
   const id = option?.offerId ?? details?.offer.offerId ?? "unknown";
@@ -236,7 +247,9 @@ export function evaluatePurchaseDiscount(input: {
     details.offer.support === "UNSUPPORTED"
   )
     return decision(id, "NOT_APPLICABLE", [], ["OFFER_UNSUPPORTED"]);
-  if (option.support !== "SUPPORTED" || details.offer.support !== "SUPPORTED")
+  const supportUnknown =
+    option.support !== "SUPPORTED" || details.offer.support !== "SUPPORTED";
+  if (supportUnknown && !input.allowCheckoutValidation)
     return decision(id, "UNVERIFIABLE", [], ["OFFER_SUPPORT_UNKNOWN"]);
   if (
     option.method === "CODE" &&
@@ -264,21 +277,42 @@ export function evaluatePurchaseDiscount(input: {
     if (edge === "expired" && at <= input.evaluatedAt.getTime())
       return decision(id, "NOT_APPLICABLE", [], ["OFFER_EXPIRED"]);
   }
+  const deferredReasons: string[] = supportUnknown
+    ? ["OFFER_SUPPORT_UNKNOWN"]
+    : [];
+  function defer(reason: string): boolean {
+    if (!input.allowCheckoutValidation) return false;
+    deferredReasons.push(reason);
+    return true;
+  }
+  function supported(
+    lineKeys: readonly string[],
+    reasons: readonly string[] = [],
+  ) {
+    return deferredReasons.length
+      ? decision(id, "UNVERIFIABLE", lineKeys, [
+          checkoutValidationRequired,
+          ...deferredReasons,
+        ])
+      : decision(id, "SUPPORTED", lineKeys, reasons);
+  }
   const targetingReasons = [
     ...facts.unrepresentedConditions,
     ...details.offer.reasonCodes,
   ];
-  if (
-    targetingReasons.some((reason) =>
-      /TARGET|EXCLUSION|COLLECTION|CATEGORY|VARIANT|PRODUCT_ID|PAGINATION/i.test(
-        reason,
-      ),
-    )
-  )
+  const targetingIncomplete = targetingReasons.some((reason) =>
+    /TARGET|EXCLUSION|COLLECTION|CATEGORY|VARIANT|PRODUCT_ID|PAGINATION/i.test(
+      reason,
+    ),
+  );
+  if (targetingIncomplete && !defer("TARGETING_INCOMPLETE"))
     return decision(id, "UNVERIFIABLE", [], ["TARGETING_INCOMPLETE"]);
   const minimum = effectiveAmount(facts.minimumSubtotal, facts.provider);
   const maximum = effectiveAmount(facts.maximumSubtotal, facts.provider);
-  if ("invalid" in minimum || "invalid" in maximum)
+  if (
+    ("invalid" in minimum || "invalid" in maximum) &&
+    !defer("SUBTOTAL_AMOUNT_INVALID")
+  )
     return decision(id, "UNVERIFIABLE", [], ["SUBTOTAL_AMOUNT_INVALID"]);
   const thresholds = [minimum, maximum].filter(
     (
@@ -295,39 +329,66 @@ export function evaluatePurchaseDiscount(input: {
       !purchase.currency ||
       subtotal.currency !== purchase.currency ||
       facts.subtotalRequirementCurrency !== purchase.currency
+    ) {
+      if (!defer("CURRENT_SUBTOTAL_UNVERIFIED"))
+        return decision(
+          id,
+          "UNVERIFIABLE",
+          [],
+          ["CURRENT_SUBTOTAL_UNVERIFIED"],
+        );
+    } else {
+      const currency = purchase.currency;
+      const minor = decimalToMinorUnits(subtotal.amountDecimal, currency);
+      const lower =
+        "amount" in minimum
+          ? decimalToMinorUnits(minimum.amount, currency)
+          : undefined;
+      const upper =
+        "amount" in maximum
+          ? decimalToMinorUnits(maximum.amount, currency)
+          : undefined;
+      if (
+        (minor === null || lower === null || upper === null) &&
+        !defer("SUBTOTAL_CURRENCY_PRECISION_UNVERIFIED")
+      )
+        return decision(
+          id,
+          "UNVERIFIABLE",
+          [],
+          ["SUBTOTAL_CURRENCY_PRECISION_UNVERIFIED"],
+        );
+      if (minor !== null && lower != null && minor < lower)
+        return decision(id, "NOT_APPLICABLE", [], ["MINIMUM_SUBTOTAL_NOT_MET"]);
+      if (minor !== null && upper != null && minor > upper)
+        return decision(
+          id,
+          "NOT_APPLICABLE",
+          [],
+          ["MAXIMUM_SUBTOTAL_EXCEEDED"],
+        );
+    }
+  }
+  if (facts.minimumQuantity !== null) {
+    if (
+      input.allowCheckoutValidation &&
+      purchase.lines.every(({ quantity }) => quantity !== null) &&
+      purchase.lines.reduce((total, line) => total + (line.quantity ?? 0), 0) <
+        facts.minimumQuantity
     )
-      return decision(id, "UNVERIFIABLE", [], ["CURRENT_SUBTOTAL_UNVERIFIED"]);
-    const minor = decimalToMinorUnits(
-      subtotal.amountDecimal,
-      purchase.currency,
-    );
-    const amounts = thresholds.map(({ amount }) =>
-      decimalToMinorUnits(amount, purchase.currency!),
-    );
-    if (minor === null || amounts.some((value) => value === null))
+      return decision(id, "NOT_APPLICABLE", [], ["MINIMUM_QUANTITY_NOT_MET"]);
+    if (!defer("MINIMUM_QUANTITY_SCOPE_UNKNOWN"))
       return decision(
         id,
         "UNVERIFIABLE",
         [],
-        ["SUBTOTAL_CURRENCY_PRECISION_UNVERIFIED"],
+        ["MINIMUM_QUANTITY_SCOPE_UNKNOWN"],
       );
-    let cursor = 0;
-    if (
-      "effective" in minimum &&
-      minimum.effective &&
-      minor! < amounts[cursor++]!
-    )
-      return decision(id, "NOT_APPLICABLE", [], ["MINIMUM_SUBTOTAL_NOT_MET"]);
-    if (
-      "effective" in maximum &&
-      maximum.effective &&
-      minor! > amounts[cursor]!
-    )
-      return decision(id, "NOT_APPLICABLE", [], ["MAXIMUM_SUBTOTAL_EXCEEDED"]);
   }
-  if (facts.minimumQuantity !== null)
-    return decision(id, "UNVERIFIABLE", [], ["MINIMUM_QUANTITY_SCOPE_UNKNOWN"]);
-  if (["UNKNOWN", "OTHER", "BUY_X_GET_Y"].includes(facts.discountKind))
+  if (
+    ["UNKNOWN", "OTHER", "BUY_X_GET_Y"].includes(facts.discountKind) &&
+    !defer("DISCOUNT_KIND_UNSUPPORTED_OR_UNKNOWN")
+  )
     return decision(
       id,
       "UNVERIFIABLE",
@@ -335,23 +396,32 @@ export function evaluatePurchaseDiscount(input: {
       ["DISCOUNT_KIND_UNSUPPORTED_OR_UNKNOWN"],
     );
   if (
-    facts.usageLimit === null ||
-    facts.perCustomerLimit === null ||
-    (facts.usageLimit > 0 && facts.usageCount === null) ||
-    (facts.provider !== "WOOCOMMERCE" && facts.usageLimit === 0)
+    (facts.usageLimit === null ||
+      facts.perCustomerLimit === null ||
+      (facts.usageLimit > 0 && facts.usageCount === null) ||
+      (facts.provider !== "WOOCOMMERCE" && facts.usageLimit === 0)) &&
+    !defer("USAGE_LIMIT_UNOBSERVED")
   )
     return decision(id, "UNVERIFIABLE", [], ["USAGE_LIMIT_UNOBSERVED"]);
   if (
+    facts.usageLimit !== null &&
     facts.usageLimit > 0 &&
     facts.usageCount !== null &&
     facts.usageCount >= facts.usageLimit
   )
     return decision(id, "NOT_APPLICABLE", [], ["USAGE_LIMIT_EXHAUSTED"]);
-  if (facts.perCustomerLimit > 0)
+  if (
+    facts.perCustomerLimit !== null &&
+    facts.perCustomerLimit > 0 &&
+    !defer("PER_CUSTOMER_LIMIT_UNVERIFIED")
+  )
     return decision(id, "UNVERIFIABLE", [], ["PER_CUSTOMER_LIMIT_UNVERIFIED"]);
-  if (facts.customerScope !== "ALL")
+  if (facts.customerScope !== "ALL" && !defer("CUSTOMER_SCOPE_UNVERIFIED"))
     return decision(id, "UNVERIFIABLE", [], ["CUSTOMER_SCOPE_UNVERIFIED"]);
-  if (facts.excludesSaleItems === null)
+  if (
+    facts.excludesSaleItems === null &&
+    !defer("SALE_ITEM_RESTRICTION_UNOBSERVED")
+  )
     return decision(
       id,
       "UNVERIFIABLE",
@@ -372,7 +442,8 @@ export function evaluatePurchaseDiscount(input: {
       (line) =>
         (needsCategories && line.categoryIds === null) ||
         (needsCollections && line.collectionIds === null),
-    )
+    ) &&
+    !defer("TARGET_LINE_IDENTITY_UNKNOWN")
   )
     return decision(id, "UNVERIFIABLE", [], ["TARGET_LINE_IDENTITY_UNKNOWN"]);
   const lineResults = purchase.lines.map((line) => ({
@@ -381,13 +452,14 @@ export function evaluatePurchaseDiscount(input: {
     exclusion: lineExcluded(line, facts),
   }));
   if (
-    facts.completeness === "UNKNOWN" ||
-    [...facts.unrepresentedConditions, ...details.offer.reasonCodes].some(
-      (reason) => !combinationOnly.has(reason),
-    ) ||
-    (facts.completeness === "PARTIAL" &&
-      facts.unrepresentedConditions.length === 0 &&
-      details.offer.reasonCodes.length === 0)
+    (facts.completeness === "UNKNOWN" ||
+      [...facts.unrepresentedConditions, ...details.offer.reasonCodes].some(
+        (reason) => !combinationOnly.has(reason),
+      ) ||
+      (facts.completeness === "PARTIAL" &&
+        facts.unrepresentedConditions.length === 0 &&
+        details.offer.reasonCodes.length === 0)) &&
+    !defer("SOURCE_FACTS_INCOMPLETE")
   )
     return decision(id, "UNVERIFIABLE", [], ["SOURCE_FACTS_INCOMPLETE"]);
   const matched = lineResults.filter(
@@ -395,7 +467,17 @@ export function evaluatePurchaseDiscount(input: {
   );
   if (facts.excludesSaleItems) {
     const nonSale = matched.filter(({ line }) => line.isSaleItem === false);
-    if (!nonSale.length)
+    if (
+      !nonSale.length &&
+      !(
+        lineResults.some(
+          ({ line, target, exclusion }) =>
+            (target !== "miss" || targetingIncomplete) &&
+            exclusion !== "excluded" &&
+            line.isSaleItem !== true,
+        ) && defer("SALE_ITEM_EXCLUSION")
+      )
+    )
       return decision(
         id,
         matched.some(({ line }) => line.isSaleItem === null)
@@ -414,6 +496,16 @@ export function evaluatePurchaseDiscount(input: {
     classes !== null &&
     classes.length > 0 &&
     classes.every((value) => value === "ORDER" || value === "SHIPPING");
+  if (input.allowCheckoutValidation && !matched.length) {
+    const potentiallyEligible = lineResults.some(
+      ({ target, exclusion }) =>
+        (target !== "miss" || targetingIncomplete) && exclusion !== "excluded",
+    );
+    if (!potentiallyEligible)
+      return decision(id, "NOT_APPLICABLE", [], ["NO_MATCHING_CHECKOUT_LINES"]);
+    if (uncertain) defer("TARGET_LINE_IDENTITY_UNKNOWN");
+    return supported([], ["SOURCE_SUPPORTED_NON_LINE_DISCOUNT"]);
+  }
   if (matched.length === 0 && nonLine)
     return decision(
       id,
@@ -436,18 +528,8 @@ export function evaluatePurchaseDiscount(input: {
           : "NO_MATCHING_CHECKOUT_LINES",
       ],
     );
-  if (uncertain)
+  if (uncertain && !defer("TARGET_LINE_IDENTITY_UNKNOWN"))
     return decision(id, "UNVERIFIABLE", [], ["TARGET_LINE_IDENTITY_UNKNOWN"]);
-  if (nonLine)
-    return decision(
-      id,
-      "SUPPORTED",
-      [],
-      ["SOURCE_SUPPORTED_NON_LINE_DISCOUNT"],
-    );
-  return decision(
-    id,
-    "SUPPORTED",
-    matched.map(({ line }) => line.lineKey),
-  );
+  if (nonLine) return supported([], ["SOURCE_SUPPORTED_NON_LINE_DISCOUNT"]);
+  return supported(matched.map(({ line }) => line.lineKey));
 }

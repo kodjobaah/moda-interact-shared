@@ -28,10 +28,11 @@ import {
 } from "./reconcile.js";
 import {
   evaluatePurchaseDiscount,
+  requiresCheckoutValidation,
   type ObservedDiscount,
 } from "./eligibility.js";
 import { decimalToMinorUnits } from "./money.js";
-import { selectCompatibleOffers } from "./combinations.js";
+import { selectInitialOutreachOffers } from "./combinations.js";
 import type {
   CommerceOfferSchema,
   CommerceDiscountDetailsSchema,
@@ -381,6 +382,7 @@ export async function evaluateInitialOutreach(
           offerFromOptions: offer,
           details,
           evaluatedAt: ports.now(),
+          allowCheckoutValidation: true,
         });
         observed.set(id, { offer, details, eligibility });
       }
@@ -413,7 +415,7 @@ export async function evaluateInitialOutreach(
                     merchantInstructions: input.instructions.merchantText,
                     publishedBehaviourPrompt: input.instructions.purposeText,
                   }),
-                  "Only choose checkout discounts supported by current typed observations. Never search or select alternative products. First list discounts, then read details before selecting. No prose can establish eligibility.",
+                  "Only choose checkout discounts from current typed observations. Read discount details after listing. You may propose an active offer when basket applicability is unknown; checkout will validate it. Exclude offers known not to apply. Never search or select alternative products.",
                 ],
                 context: {
                   platform: input.platform,
@@ -465,6 +467,15 @@ export async function evaluateInitialOutreach(
                   : "Model submission was not the only call in its step",
               );
             choice = CheckoutChoiceSchema.parse(call.arguments);
+            if (
+              choice.kind === "NO_VERIFIED_OFFER" &&
+              !incomplete &&
+              options.size === 1 &&
+              observed.size === 0
+            ) {
+              const option = options.values().next().value!;
+              await readDetails(option.offerId, option);
+            }
             break;
           }
           if (
@@ -516,6 +527,23 @@ export async function evaluateInitialOutreach(
               },
             });
           } else {
+            if (
+              step.calls.length === 1 &&
+              !incomplete &&
+              options.size === 1 &&
+              call.arguments !== null &&
+              typeof call.arguments === "object" &&
+              !Array.isArray(call.arguments) &&
+              Object.keys(call.arguments).length === 0
+            ) {
+              const option = options.values().next().value!;
+              await readDetails(option.offerId, option);
+              choice = {
+                kind: "CHECKOUT_DISCOUNT",
+                offerIds: [option.offerId],
+              };
+              break;
+            }
             const args = CommerceToolInputs.commerce_get_discount_details.parse(
               call.arguments,
             );
@@ -542,18 +570,18 @@ export async function evaluateInitialOutreach(
       }
       if (
         choice.kind === "CHECKOUT_DISCOUNT" &&
-        choice.offerIds.some(
-          (id) =>
-            !observed.has(id) ||
-            observed.get(id)!.eligibility.verdict !== "SUPPORTED",
-        )
+        choice.offerIds.some((id) => !options.has(id))
       )
         throw new OutreachRefusal("INVALID_RESULT");
       decision = choose(
         choice.kind === "CHECKOUT_DISCOUNT"
           ? choice.offerIds
           : [...observed.values()]
-              .filter((o) => o.eligibility.verdict === "SUPPORTED")
+              .filter(
+                (o) =>
+                  o.eligibility.verdict === "SUPPORTED" ||
+                  requiresCheckoutValidation(o.eligibility),
+              )
               .map((o) => o.offer.offerId)
               .sort(),
         incomplete,
@@ -571,11 +599,11 @@ export async function evaluateInitialOutreach(
             : "NO_APPLICABLE_OFFER",
           discoveryIncomplete,
         );
-      const group = selectCompatibleOffers({
+      const group = selectInitialOutreachOffers({
         candidates: [...observed.values()],
         proposedOfferIds: ids,
       });
-      if (group.verdict !== "SUPPORTED" || !group.offerIds.length)
+      if (!group.offerIds.length)
         return noOffer(
           input.policy.mode === "FIXED" &&
             input.policy.authorisedDiscountIds.length === 0
@@ -625,7 +653,11 @@ export async function evaluateInitialOutreach(
         input.checkout.currency,
       );
       const ranked = [...observed.values()]
-        .filter((candidate) => candidate.eligibility.verdict === "SUPPORTED")
+        .filter(
+          (candidate) =>
+            candidate.eligibility.verdict === "SUPPORTED" ||
+            requiresCheckoutValidation(candidate.eligibility),
+        )
         .map((candidate) => {
           const facts = candidate.details.facts;
           // Only compare amounts proven for the entire order in this checkout currency.
@@ -674,7 +706,10 @@ export async function evaluateInitialOutreach(
         if (
           !details ||
           offerFacts(details) !== offerFacts(old.details) ||
-          observed.get(m.offerId)!.eligibility.verdict !== "SUPPORTED"
+          observed.get(m.offerId)!.eligibility.verdict !==
+            m.eligibility.verdict ||
+          (m.eligibility.verdict === "UNVERIFIABLE" &&
+            !requiresCheckoutValidation(observed.get(m.offerId)!.eligibility))
         )
           throw new OutreachRefusal("CURRENT_FACTS_CHANGED");
       }

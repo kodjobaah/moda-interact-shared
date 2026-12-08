@@ -2,6 +2,7 @@ import type {
   DiscountCombinationDecision,
   ObservedDiscount,
 } from "./eligibility.js";
+import { requiresCheckoutValidation } from "./eligibility.js";
 const MAX_REASONS = 16;
 type Verdict = DiscountCombinationDecision["verdict"];
 function result(
@@ -203,4 +204,23 @@ export function selectCompatibleOffers(
       ? reasons
       : ["SINGLETON_REQUIRES_NATIVE_CHECKOUT_VALIDATION"],
   );
+}
+
+export function selectInitialOutreachOffers(
+  input: Parameters<typeof selectCompatibleOffers>[0],
+): DiscountCombinationDecision {
+  const verified = selectCompatibleOffers(input);
+  if (verified.offerIds.length) return verified;
+
+  // Let checkout validate a single offer. Unknown eligibility never proves stacking.
+  const conditionalId = input.proposedOfferIds.find((id) =>
+    input.candidates.some(
+      (candidate) =>
+        candidate.offer.offerId === id &&
+        requiresCheckoutValidation(candidate.eligibility),
+    ),
+  );
+  return conditionalId === undefined
+    ? verified
+    : result("UNVERIFIABLE", [conditionalId], ["CHECKOUT_VALIDATION_REQUIRED"]);
 }

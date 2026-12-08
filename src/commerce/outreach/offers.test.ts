@@ -226,11 +226,14 @@ test("AI sends no offer when the active catalogue is empty without asking the mo
     reasonCode: "NO_APPLICABLE_OFFER",
     discoveryIncomplete: false,
   });
-  assert.deepEqual(p.calls.map((call) => call.name), [
-    "commerce_get_product",
-    "commerce_get_discount_options",
-    "commerce_get_product",
-  ]);
+  assert.deepEqual(
+    p.calls.map((call) => call.name),
+    [
+      "commerce_get_product",
+      "commerce_get_discount_options",
+      "commerce_get_product",
+    ],
+  );
 });
 for (const invalidFields of [
   { id: "" },
@@ -334,6 +337,65 @@ for (const name of [
           : "INVALID_RESULT",
     );
   });
+for (const scenario of [
+  "empty detail arguments",
+  "no verified offer",
+  "quantity too low",
+]) {
+  test(`AI handles an active offer with unknown support and ${scenario}`, async () => {
+    const i = fixture();
+    i.policy.mode = "AI_BEST_APPLICABLE";
+    const d = details();
+    d.offer.support = "UNKNOWN";
+    d.facts.completeness = "PARTIAL";
+    d.facts.minimumQuantity = scenario === "quantity too low" ? 3 : null;
+    const p = ports(i, (call) =>
+      call.name === "commerce_get_product"
+        ? { product: product(i) }
+        : call.name === "commerce_get_discount_options"
+          ? {
+              mode: i.policy.mode,
+              offers: [d.offer],
+              cursor: null,
+              truncated: false,
+            }
+          : { details: d },
+    );
+    let listed = false;
+    p.value.modelInvoker = {
+      async invoke() {
+        const call = !listed
+          ? { name: "commerce_get_discount_options", arguments: {} }
+          : scenario === "no verified offer"
+            ? {
+                name: "submitInitialOutreachOffer",
+                arguments: { kind: "NO_VERIFIED_OFFER" },
+              }
+            : { name: "commerce_get_discount_details", arguments: {} };
+        listed = true;
+        return { outputTokens: 10, calls: [call] };
+      },
+    };
+    const result = await evaluateInitialOutreach(i, p.value);
+    assert.equal(result.kind, "ready");
+    if (scenario === "quantity too low") {
+      assert.equal(result.offerDecision.kind, "NO_VERIFIED_OFFER");
+    } else {
+      assert.equal(result.offerDecision.kind, "CHECKOUT_DISCOUNT");
+      assert.deepEqual(result.offerDecision.group.offerIds, [d.offer.offerId]);
+      assert.equal(result.offerDecision.group.verdict, "UNVERIFIABLE");
+      assert.equal(
+        result.offerDecision.members[0]?.eligibility.verdict,
+        "UNVERIFIABLE",
+      );
+      assert.ok(
+        result.offerDecision.members[0]?.eligibility.reasonCodes.includes(
+          "CHECKOUT_VALIDATION_REQUIRED",
+        ),
+      );
+    }
+  });
+}
 test("nested price/eligibility/combination payloads strictly rejected", () => {
   const d = details();
   assert.ok(CommerceDiscountDetailsSchema.safeParse(d).success);
