@@ -113,12 +113,18 @@ export function createRecoveryCompositeImageRendererV2(options: {
         )
           throw new RecoveryCompositeRenderError("SOURCE_IDENTITY_INVALID");
         assertRecoveryCompositeProvenanceIdentityV2(provenance, hash);
-        assertRecoveryCompositeTextAllocationV2(profile, provenance.headerText);
+        const displayName = provenance.displayName;
+        const headerText = displayName ?? provenance.headerText;
+        assertRecoveryCompositeTextAllocationV2(profile, headerText);
         const rendered = await renderCompositeRaster(
           input,
-          provenance,
+          { ...provenance, headerText },
           profile,
-          { fontSize: profile.fontSize, spacing: profile.textLineSpacingPt },
+          {
+            fontSize: profile.fontSize,
+            spacing: profile.textLineSpacingPt,
+            alignTextToLogo: displayName !== undefined,
+          },
           identity.runtime.jpeg,
           () => (assets ??= loadFont()),
         );

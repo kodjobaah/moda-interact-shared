@@ -116,11 +116,14 @@ function invalidFooter(): never {
 export function parseRecoveryMultipartDeliveryPlan(
   raw: unknown,
   checkoutUrl: string,
+  checkoutFooter: "EACH_PART" | "FINAL_PART" = "EACH_PART",
 ): RecoveryMultipartDeliveryPlan {
   const url = CheckoutUrlSchema.parse(checkoutUrl);
   const plan = RecoveryMultipartDeliveryPlanSchema.parse(raw);
+  const partsWithRequiredFooter =
+    checkoutFooter === "FINAL_PART" ? plan.parts.slice(-1) : plan.parts;
   if (
-    plan.parts.some(
+    partsWithRequiredFooter.some(
       (part) => part.plan.body !== url && !part.plan.body.endsWith(`\n${url}`),
     )
   )
@@ -130,10 +133,12 @@ export function parseRecoveryMultipartDeliveryPlan(
 export function buildRecoveryMultipartDeliveryPlan(input: {
   parts: readonly RecoveryMultipartDeliveryPart[];
   checkoutUrl: string;
+  checkoutFooter?: "EACH_PART" | "FINAL_PART";
 }): RecoveryMultipartDeliveryPlan {
   return parseRecoveryMultipartDeliveryPlan(
     { schemaVersion: 1, kind: "RECOVERY_MULTIPART", parts: input.parts },
     input.checkoutUrl,
+    input.checkoutFooter,
   );
 }
 export function digestRecoveryMultipartDeliveryPlan(

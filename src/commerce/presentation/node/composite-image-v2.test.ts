@@ -206,6 +206,43 @@ test("formatting-only font override preserves rendered bytes and pinned provenan
     await rm(directory, { recursive: true, force: true });
   }
 });
+test("V2 display name replaces the decorative heading and aligns to the logo centre", async () => {
+  const f = await fixtureV2(A, false);
+  const renderer = createRecoveryCompositeImageRendererV2({
+    profile: A,
+    profileSha256: f.profileSha256,
+  });
+  const render = (headerText: string) =>
+    renderer.render({
+      ...f,
+      provenance: { ...f.provenance, headerText, displayName: "Example" },
+    });
+  const first = await render(f.provenance.headerText);
+  const second = await render("Boutique : Example");
+  assert.deepEqual(first.image.bytes, second.image.bytes);
+  const area = await sharp(first.image.bytes)
+    .extract({
+      left: A.textLeft,
+      top: 0,
+      width: A.textWidth,
+      height: A.headerOnlyHeight,
+    })
+    .greyscale()
+    .raw()
+    .toBuffer();
+  const ink = [];
+  for (let y = 0; y < A.headerOnlyHeight; y++) {
+    if (
+      area
+        .subarray(y * A.textWidth, (y + 1) * A.textWidth)
+        .some((pixel) => pixel < 100)
+    )
+      ink.push(y);
+  }
+  assert.ok(ink.length > 0);
+  const textCentre = (ink[0]! + ink.at(-1)!) / 2;
+  assert.ok(Math.abs(textCentre - (A.logoTop + A.logoHeight / 2)) <= 5);
+});
 test("V2 technical source/profile/glyph/overflow checks never choose another profile or shrink text", async () => {
   const f = await fixtureV2(A, false),
     renderer = createRecoveryCompositeImageRendererV2({

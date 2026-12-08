@@ -32,6 +32,7 @@ export const RecoveryCompositeProvenanceV2Schema = z.strictObject({
   logo: Logo,
   product: Product.nullable(),
   headerText: z.string(),
+  displayName: z.string().optional(),
   commonReferenceHash: z.string(),
   layoutVersion: z.literal("RECOVERY_COMPOSITE_V2"),
   rendererVersion: z.literal("RECOVERY_COMPOSITE_V2"),
@@ -135,7 +136,10 @@ export function assertRecoveryCompositeProvenanceIdentityV2(
   sha256: PresentationDigest,
 ): void {
   readRecoveryCompositeProfile(p.profile, p.profileSha256, sha256);
-  assertRecoveryCompositeTextAllocationV2(p.profile, p.headerText);
+  assertRecoveryCompositeTextAllocationV2(
+    p.profile,
+    p.displayName ?? p.headerText,
+  );
   for (const h of [
     p.logo.contentSha256,
     p.commonReferenceHash,
@@ -159,6 +163,10 @@ export function assertRecoveryCompositeProvenanceIdentityV2(
   )
     invalid();
   textSafe(p.headerText, 4096);
+  if (p.displayName !== undefined) {
+    textSafe(p.displayName, 4096);
+    if (/[\r\n]/.test(p.displayName)) invalid();
+  }
   if (p.product !== null) {
     shaFormat(p.product.contentSha256);
     if (

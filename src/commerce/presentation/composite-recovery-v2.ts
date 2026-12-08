@@ -28,6 +28,7 @@ export type RecoveryCompositeMultipartDeliveryPlanV2 = z.infer<
 >;
 export type RecoveryCompositeMultipartTrustedContextV2 = {
   checkoutUrl: string;
+  checkoutFooter?: "EACH_PART" | "FINAL_PART";
   compositeV2: RecoveryCompositeTrustedContextV2 | null;
 };
 export function parseRecoveryCompositeMultipartDeliveryPlanV2(
@@ -45,7 +46,11 @@ export function parseRecoveryCompositeMultipartDeliveryPlanV2(
     parseRecoveryCompositeImagePlanV2(only.plan, trusted.compositeV2, sha256);
     return carrier;
   }
-  return parseRecoveryMultipartDeliveryPlan(carrier, trusted.checkoutUrl);
+  return parseRecoveryMultipartDeliveryPlan(
+    carrier,
+    trusted.checkoutUrl,
+    trusted.checkoutFooter,
+  );
 }
 export function buildRecoveryCompositeMultipartDeliveryPlanV2(
   input: {
