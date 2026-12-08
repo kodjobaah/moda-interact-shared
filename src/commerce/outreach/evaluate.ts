@@ -484,6 +484,7 @@ export async function evaluateInitialOutreach(
             const args = CommerceToolInputs.commerce_get_discount_options.parse(
               call.arguments,
             );
+            if (!optionsRead && args.cursor === "") args.cursor = null;
             if (
               args.cursor !== (optionsRead ? nextCursor : null) ||
               (optionsRead && nextCursor === null)

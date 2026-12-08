@@ -145,6 +145,61 @@ for (const withCallIds of [false, true])
       ],
     );
   });
+test("AI normalizes an empty initial cursor and requires the returned cursor for the next page", async () => {
+  for (const secondCursor of ["next-page", ""]) {
+    const i = fixture();
+    i.policy.mode = "AI_BEST_APPLICABLE";
+    const observedCursors: (string | null)[] = [];
+    const p = ports(i, (call) => {
+      if (call.name === "commerce_get_product") return { product: product(i) };
+      assert.equal(call.name, "commerce_get_discount_options");
+      observedCursors.push(call.arguments.cursor);
+      return {
+        mode: i.policy.mode,
+        offers: [],
+        cursor: call.arguments.cursor === null ? "next-page" : null,
+        truncated: false,
+      };
+    });
+    let step = 0;
+    p.value.modelInvoker = {
+      async invoke() {
+        step++;
+        return {
+          outputTokens: 10,
+          calls: [
+            step <= 2
+              ? {
+                  name: "commerce_get_discount_options",
+                  arguments: {
+                    limit: step === 1 ? 20 : 10,
+                    cursor: step === 1 ? "" : secondCursor,
+                  },
+                }
+              : {
+                  name: "submitInitialOutreachOffer",
+                  arguments: { kind: "NO_VERIFIED_OFFER" },
+                },
+          ],
+        };
+      },
+    };
+    const result = await evaluateInitialOutreach(i, p.value);
+    if (secondCursor) {
+      assert.equal(
+        result.kind === "ready" && result.offerDecision.kind,
+        "NO_VERIFIED_OFFER",
+      );
+      assert.deepEqual(observedCursors, [null, secondCursor]);
+    } else {
+      assert.equal(
+        result.kind === "refused" && result.reasonCode,
+        "INVALID_RESULT",
+      );
+      assert.deepEqual(observedCursors, [null]);
+    }
+  }
+});
 for (const invalidFields of [
   { id: "" },
   { id: "call\ninvalid" },
