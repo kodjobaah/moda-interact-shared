@@ -367,8 +367,7 @@ export async function evaluateInitialOutreach(
       const details = output.details;
       if (
         details &&
-        (Date.parse(details.facts.observedAt) < start ||
-          Date.parse(details.facts.observedAt) > ports.now().getTime())
+        Date.parse(details.facts.observedAt) > ports.now().getTime()
       )
         throw new OutreachRefusal("INVALID_RESULT");
       if (details && details.offer.offerId !== id)
@@ -538,6 +537,8 @@ export async function evaluateInitialOutreach(
             });
           }
         }
+        if (optionsRead && !incomplete && options.size === 0)
+          choice = { kind: "NO_VERIFIED_OFFER" };
       }
       if (
         choice.kind === "CHECKOUT_DISCOUNT" &&

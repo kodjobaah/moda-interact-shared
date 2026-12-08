@@ -81,6 +81,7 @@ for (const withCallIds of [false, true])
             ? { mode: i.policy.mode, offers: [d.offer], truncated: false }
             : { details: d },
       );
+    d.facts.observedAt = "2026-11-08T01:32:04.424Z";
     let n = 0;
     p.value.modelInvoker = {
       async invoke(request, signal) {
@@ -200,6 +201,37 @@ test("AI normalizes an empty initial cursor and requires the returned cursor for
     }
   }
 });
+test("AI sends no offer when the active catalogue is empty without asking the model again", async () => {
+  const i = fixture();
+  i.policy.mode = "AI_BEST_APPLICABLE";
+  i.limits.modelSteps = 1;
+  const p = ports(i, (call) =>
+    call.name === "commerce_get_product"
+      ? { product: product(i) }
+      : { mode: i.policy.mode, offers: [], cursor: null, truncated: false },
+  );
+  p.value.modelInvoker = {
+    async invoke() {
+      return {
+        outputTokens: 10,
+        calls: [{ name: "commerce_get_discount_options", arguments: {} }],
+      };
+    },
+  };
+
+  const result = await evaluateInitialOutreach(i, p.value);
+  assert.equal(result.kind, "ready");
+  assert.deepEqual(result.offerDecision, {
+    kind: "NO_VERIFIED_OFFER",
+    reasonCode: "NO_APPLICABLE_OFFER",
+    discoveryIncomplete: false,
+  });
+  assert.deepEqual(p.calls.map((call) => call.name), [
+    "commerce_get_product",
+    "commerce_get_discount_options",
+    "commerce_get_product",
+  ]);
+});
 for (const invalidFields of [
   { id: "" },
   { id: "call\ninvalid" },
@@ -246,7 +278,7 @@ for (const name of [
     const p = ports(i, (c) =>
       c.name === "commerce_get_product"
         ? { product: product(i) }
-        : { mode: i.policy.mode, offers: [], truncated: false },
+        : { mode: i.policy.mode, offers: [details().offer], truncated: false },
     );
     let n = 0;
     p.value.modelInvoker = {
