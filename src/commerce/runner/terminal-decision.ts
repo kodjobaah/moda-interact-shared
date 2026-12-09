@@ -33,13 +33,33 @@ export type TerminalDecisionInput = Readonly<{
   observations: readonly Readonly<{ tool: string; result: unknown }>[];
   requiredReferral: CommerceFinalResponse["referralReason"];
 }>;
+const TERMINAL_REPAIR_REASONS = [
+  "CONFLICTING_COMPLETION_CALLS",
+  "INVALID_COMPLETION_FIELDS",
+  "UNVERIFIED_PRODUCT_SELECTION",
+] as const;
+export type TerminalRepairReason = (typeof TERMINAL_REPAIR_REASONS)[number];
+
+export class RepairableTerminalDecision extends RunnerFailure {
+  constructor(readonly repairReason: TerminalRepairReason) {
+    super("INVALID_FINAL", {
+      stage: "final.validate",
+      reasonCode: "TERMINAL_DECISION_INVALID",
+    });
+  }
+}
+
 export type TerminalDecisionResult =
   | Readonly<{
       kind: "decision";
       binding: TerminalDecisionBinding;
       value: unknown;
     }>
-  | Readonly<{ kind: "invalid"; binding: TerminalDecisionBinding }>;
+  | Readonly<{
+      kind: "invalid";
+      binding: TerminalDecisionBinding;
+      repairReason?: TerminalRepairReason;
+    }>;
 export type TerminalToolSelectionInput = Readonly<{
   turn: Readonly<CommerceTurnIdentity>;
   modelStep: number;
@@ -276,6 +296,16 @@ export function projectTerminalDecision(input: {
     void result.catch(() => {});
     invalidDecision();
   }
+  if (
+    object(result) &&
+    only(result, ["kind", "binding", "repairReason"]) &&
+    result.kind === "invalid" &&
+    result.binding === binding &&
+    TERMINAL_REPAIR_REASONS.some((reason) => reason === result.repairReason)
+  )
+    throw new RepairableTerminalDecision(
+      result.repairReason as TerminalRepairReason,
+    );
   if (
     !object(result) ||
     !only(result, ["kind", "binding", "value"]) ||

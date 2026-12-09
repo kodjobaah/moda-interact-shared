@@ -1,3 +1,4 @@
+import type { TerminalRepairReason } from "../terminal-decision.js";
 import type { CurrentTurnTransportMessage } from "../tool-transcript.js";
 import type { RunnerDiagnostic } from "../diagnostics.js";
 import { Annotation } from "@langchain/langgraph";
@@ -13,6 +14,7 @@ export type CommerceRuntimeMessage = Readonly<{
 
 export const CommerceTurnGraphState = Annotation.Root({
   selectionRepairUsed: Annotation<boolean>(),
+  terminalRepairReason: Annotation<TerminalRepairReason | null>(),
   schemaRepairIssues: Annotation<readonly string[]>(),
   schemaRepairDiagnostic: Annotation<RunnerDiagnostic | null>(),
   modelSteps: Annotation<number>(),
@@ -33,6 +35,7 @@ export type CommerceTurnGraphStateValue = typeof CommerceTurnGraphState.State;
 export function initialCommerceTurnGraphState(): CommerceTurnGraphStateValue {
   return {
     selectionRepairUsed: false,
+    terminalRepairReason: null,
     schemaRepairIssues: [],
     schemaRepairDiagnostic: null,
     modelSteps: 0,

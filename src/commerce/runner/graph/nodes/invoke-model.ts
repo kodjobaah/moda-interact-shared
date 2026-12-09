@@ -28,6 +28,15 @@ import type { CommerceTurnGraphExecution } from "../graph.js";
 import type { CommerceTurnGraphStateValue } from "../state.js";
 import type { ModelStep } from "../../types.js";
 
+const TERMINAL_REPAIR_INSTRUCTIONS = {
+  CONFLICTING_COMPLETION_CALLS:
+    "Submit one completion call for the whole reply.",
+  INVALID_COMPLETION_FIELDS:
+    "Supply the required fields in the advertised schema and omit all other fields.",
+  UNVERIFIED_PRODUCT_SELECTION:
+    "Select exact product and variant pairs from current tool results. Use the verified subset relevant to the question and leave out unverified selections.",
+} as const;
+
 const FORCED_FINAL_RESPONSE_ENVELOPE_INSTRUCTION = `Return every required finalResponse envelope field. For ANSWER, referralReason must be JSON null, not the string "null", "NONE", an empty string or an omitted field. For REFER_TO_STORE, referralReason must be exactly one allowed reason: ${ReferralReasonSchema.options.join(", ")}; evidenceIds must be [] and details must be {}. Preserve mandatory referral decisions. Never invent a reason or substitute another value for JSON null.`;
 
 export function invokeModelNode(execution: CommerceTurnGraphExecution) {
@@ -108,6 +117,14 @@ export function invokeModelNode(execution: CommerceTurnGraphExecution) {
               instructions: finalizer
                 ? [
                     ...execution.prepared.instructions,
+                    ...(state.terminalRepairReason
+                      ? [
+                          TERMINAL_REPAIR_INSTRUCTIONS[
+                            state.terminalRepairReason
+                          ],
+                          "Answer the part of the customer’s question supported by the existing results. If only the selected variant is verified, give its availability and do not claim availability for other options. If only one cheaper alternative is verified, give that one. Use the store referral when no relevant answer can be verified.",
+                        ]
+                      : []),
                     "Runner-required terminal completion: call exactly one advertised terminal tool using its supplied schema. Ordinary tools are unavailable. The host validates a separate canonical decision; do not substitute an unadvertised function name.",
                   ]
                 : state.selectionRepairUsed

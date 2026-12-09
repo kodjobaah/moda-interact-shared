@@ -1,4 +1,7 @@
-import { projectTerminalDecision } from "../../terminal-decision.js";
+import {
+  projectTerminalDecision,
+  RepairableTerminalDecision,
+} from "../../terminal-decision.js";
 import {
   appendCurrentTurnTool,
   appendCurrentTurnRunnerFeedback,
@@ -165,6 +168,21 @@ export function validateFinalResponseNode(
           ? error.diagnostic.reasonCode
           : "UNEXPECTED_EXCEPTION",
       );
+      if (
+        error instanceof RepairableTerminalDecision &&
+        state.terminalProjection &&
+        !state.requiredReferral &&
+        !state.terminalRepairReason &&
+        state.modelSteps < execution.prepared.budgets.modelSteps
+      ) {
+        return {
+          terminalRepairReason: error.repairReason,
+          pendingStep: null,
+          finalResult: null,
+          // Terminal calls are never replayed into the provider transcript.
+          toolTranscript: Object.freeze(state.toolTranscript.slice(0, -1)),
+        };
+      }
       if (error instanceof RunnerFailure) {
         if (
           error.diagnostic.reasonCode === "FINAL_SCHEMA_INVALID" &&

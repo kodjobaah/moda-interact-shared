@@ -168,6 +168,48 @@ test("only existing forced finalization advertises finite app tools and projects
   assert.ok(Object.isFrozen(i.binding.turn));
   assert.equal(JSON.stringify(flat), raw);
 });
+test("repairable terminal failures get one completion-only correction within the model budget", async () => {
+  for (const acceptCorrection of [true, false]) {
+    const f = fixture();
+    let attempts = 0;
+    f.input.dependencies.finalizeTerminal = {
+      ...f.port,
+      project: (request) => {
+        attempts++;
+        if (attempts === 1 || !acceptCorrection)
+          return {
+            kind: "invalid",
+            binding: request.binding,
+            repairReason: "UNVERIFIED_PRODUCT_SELECTION",
+          };
+        return f.port.project(request);
+      },
+    };
+
+    const result = await runCommerceTurn(f.input);
+    assert.equal(result.ok, acceptCorrection, JSON.stringify(result));
+    assert.equal(attempts, 2);
+    assert.deepEqual(
+      f.requests.map((request) => request.terminalResponseOnly),
+      [undefined, true, true],
+    );
+    assert.equal(f.counts().tools, 0);
+    const correction = f.requests[2]!;
+    assert.match(
+      correction.instructions.join("\n"),
+      /exact product and variant pairs/,
+    );
+    assert.doesNotMatch(
+      JSON.stringify(correction),
+      /actual-flat-id|opaque-model-choice/,
+    );
+    assert.deepEqual(
+      correction.tools.map((tool) => tool.name),
+      ["finish_one", "finish_two"],
+    );
+  }
+});
+
 test("raw native journal never contains canonical projection arguments", async () => {
   const f = fixture();
   f.input.dependencies.model.invoke = async (request) => {
