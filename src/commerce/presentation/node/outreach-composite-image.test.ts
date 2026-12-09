@@ -280,6 +280,118 @@ test("no READY result on expired deadline or failed public byte verification", a
   assert.equal(h.counts().closes, 1);
 });
 
+test("outreach reports each failed deadline preflight check before media I/O", async () => {
+  const h = await harness();
+  const base = {
+    invalidStart: false,
+    invalidDeadline: false,
+    invalidBudgetCeiling: false,
+    insufficientTime: false,
+    signalAborted: false,
+    remainingMs: 6_000,
+  };
+  const aborted = AbortSignal.abort();
+  const cases = [
+    { start: NaN, expected: { ...base, invalidStart: true, remainingMs: null } },
+    {
+      deadlineAt: Infinity,
+      expected: { ...base, invalidDeadline: true, remainingMs: null },
+    },
+    {
+      deadlineAt: 11_000,
+      expected: { ...base, insufficientTime: true, remainingMs: 1_000 },
+    },
+    { signal: aborted, expected: { ...base, signalAborted: true } },
+    { maxBudgetMs: 0, expected: { ...base, invalidBudgetCeiling: true } },
+    {
+      start: NaN,
+      deadlineAt: NaN,
+      signal: aborted,
+      expected: {
+        ...base,
+        invalidStart: true,
+        invalidDeadline: true,
+        signalAborted: true,
+        remainingMs: null,
+      },
+    },
+  ];
+  for (const { start, expected, ...input } of cases) {
+    const result = await prepareRecoveryOutreachCompositeImageV1(
+      { ...h.input, ...input },
+      { ...h.deps, now: () => start ?? 10_000 },
+    );
+    assert.deepEqual(result, {
+      kind: "OMITTED",
+      reason: "MEDIA_DEADLINE",
+      stage: "CONFIGURATION",
+      durationMs: 0,
+      deadlinePreflight: expected,
+    });
+  }
+  assert.equal(h.fetches.length, 0);
+});
+
+test("outreach honours the caller deadline and reports media stages", async () => {
+  const h = await harness();
+  const stages: string[] = [];
+  let now = 10_000;
+  let renderDurationMs = 6_000;
+  const deps: RecoveryCompositePreparationDependencies = {
+    ...h.deps,
+    now: () => now,
+    onStage: (stage) => {
+      stages.push(stage);
+      if (stage === "TRANSFORM") now += renderDurationMs;
+    },
+  };
+  const expired = await prepareRecoveryOutreachCompositeImageV1(h.input, deps);
+  assert.deepEqual(expired, {
+    kind: "OMITTED",
+    reason: "MEDIA_DEADLINE",
+    stage: "TRANSFORM",
+    durationMs: 6_000,
+  });
+
+  now = 10_000;
+  stages.length = 0;
+  const result = await prepareRecoveryOutreachCompositeImageV1(
+    { ...h.input, deadlineAt: 23_000 },
+    deps,
+  );
+  assert.equal(result.kind, "READY");
+  assert.equal(result.durationMs, 6_000);
+  assert.deepEqual(stages, [
+    "CONFIGURATION",
+    "SOURCE",
+    "TRANSFORM",
+    "R2",
+    "PUBLIC_PROBE",
+    "READY",
+  ]);
+
+  now = 10_000;
+  const capped = await prepareRecoveryOutreachCompositeImageV1(
+    { ...h.input, deadlineAt: 23_000, maxBudgetMs: 4_000 },
+    deps,
+  );
+  assert.deepEqual(capped, {
+    kind: "OMITTED",
+    reason: "MEDIA_DEADLINE",
+    stage: "TRANSFORM",
+    durationMs: 4_000,
+  });
+
+  now = 10_000;
+  renderDurationMs = 35_000;
+  const raisedCeiling = await prepareRecoveryOutreachCompositeImageV1(
+    { ...h.input, deadlineAt: 51_000, maxBudgetMs: 45_000 },
+    deps,
+  );
+  assert.equal(raisedCeiling.kind, "READY");
+  assert.equal(raisedCeiling.durationMs, 35_000);
+});
+
 test("renderer rejects absent product bytes or mismatched logo presence", async () => {
   const h = await harness();
   const r = await prepareRecoveryOutreachCompositeImageV1(h.input, h.deps);

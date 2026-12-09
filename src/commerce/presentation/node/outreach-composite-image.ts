@@ -29,6 +29,9 @@ import {
   type RecoveryPreparedOutreachCompositeImageV1,
 } from "./outreach-composite-contracts.js";
 
+const DEFAULT_OUTREACH_COMPOSITE_MAX_BUDGET_MS = 30_000;
+const MAX_TIMER_MS = 2_147_483_647;
+
 export type RecoveryOutreachCompositePreparationInputV1 = Omit<
   RecoveryCompositePreparationInput,
   "logo" | "product" | "deadlineAt"
@@ -39,9 +42,19 @@ export type RecoveryOutreachCompositePreparationInputV1 = Omit<
   logo: ConversationPreparedBrandImage | null;
   product: OutreachCompositeProductSourceV1;
   deadlineAt: number;
+  maxBudgetMs?: number;
 };
 export type RecoveryOutreachCompositePreparationV1 =
-  CompositeCoreResult<RecoveryPreparedOutreachCompositeImageV1>;
+  CompositeCoreResult<RecoveryPreparedOutreachCompositeImageV1> & {
+    deadlinePreflight?: Readonly<{
+      invalidStart: boolean;
+      invalidDeadline: boolean;
+      invalidBudgetCeiling: boolean;
+      insufficientTime: boolean;
+      signalAborted: boolean;
+      remainingMs: number | null;
+    }>;
+  };
 
 /** Only produces a verified immutable media asset. It does not authorize a
  * send, determine eligibility, alter the basket, or select a Meta template. */
@@ -51,17 +64,29 @@ export async function prepareRecoveryOutreachCompositeImageV1(
 ): Promise<RecoveryOutreachCompositePreparationV1> {
   const now = deps.now ?? Date.now;
   const start = now();
-  if (
-    !Number.isFinite(start) ||
-    !Number.isFinite(input.deadlineAt) ||
-    input.deadlineAt - start <= 1000 ||
-    input.signal?.aborted
-  )
+  const remainingMs = input.deadlineAt - start;
+  const maxBudgetMs =
+    input.maxBudgetMs ?? DEFAULT_OUTREACH_COMPOSITE_MAX_BUDGET_MS;
+  const checks = {
+    invalidStart: !Number.isFinite(start),
+    invalidDeadline: !Number.isFinite(input.deadlineAt),
+    invalidBudgetCeiling:
+      !Number.isSafeInteger(maxBudgetMs) ||
+      maxBudgetMs <= 0 ||
+      maxBudgetMs > MAX_TIMER_MS,
+    insufficientTime: Number.isFinite(remainingMs) && remainingMs <= 1_000,
+    signalAborted: input.signal?.aborted === true,
+  };
+  if (Object.values(checks).some(Boolean))
     return {
       kind: "OMITTED",
       reason: "MEDIA_DEADLINE",
       stage: "CONFIGURATION",
       durationMs: 0,
+      deadlinePreflight: {
+        ...checks,
+        remainingMs: Number.isFinite(remainingMs) ? remainingMs : null,
+      },
     };
   let renderer: ReturnType<typeof createRecoveryOutreachCompositeRendererV1>;
   let p: RecoveryOutreachCompositeProvenanceV1;
@@ -153,5 +178,6 @@ export async function prepareRecoveryOutreachCompositeImageV1(
         }),
     },
     start,
+    maxBudgetMs,
   );
 }

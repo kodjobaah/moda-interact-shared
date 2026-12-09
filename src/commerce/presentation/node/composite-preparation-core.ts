@@ -124,17 +124,25 @@ export async function prepareCompositeImageCore<
   },
   deps: Pick<
     RecoveryCompositePreparationDependencies,
-    "fetcher" | "transportFactory" | "probe" | "now" | "onError"
+    "fetcher" | "transportFactory" | "probe" | "now" | "onError" | "onStage"
   >,
   strategy: CompositeCoreStrategy<P, R, I>,
   startedAt?: number,
+  maxBudgetMs = 5_000,
 ): Promise<CompositeCoreResult<I>> {
   const now = deps.now ?? Date.now,
     start = startedAt ?? now();
   let stage: RecoveryCompositePreparationStage = "CONFIGURATION";
+  const enter = <T extends RecoveryCompositePreparationStage>(next: T): T => {
+    deps.onStage?.(next);
+    return next;
+  };
+  enter(stage);
   const duration = () => {
     const elapsed = now() - start;
-    return Number.isFinite(elapsed) ? Math.max(0, Math.min(5000, elapsed)) : 0;
+    return Number.isFinite(elapsed)
+      ? Math.max(0, Math.min(maxBudgetMs, elapsed))
+      : 0;
   };
   const omitted = (
     reason: RecoveryCompositeOmission,
@@ -146,8 +154,8 @@ export async function prepareCompositeImageCore<
   });
   const budget =
     input.deadlineAt === undefined
-      ? 5000
-      : Math.min(5000, input.deadlineAt - start - 1000);
+      ? maxBudgetMs
+      : Math.min(maxBudgetMs, input.deadlineAt - start - 1_000);
   if (
     !Number.isFinite(start) ||
     !Number.isFinite(budget) ||
@@ -238,7 +246,7 @@ export async function prepareCompositeImageCore<
   let transport: BrandR2Transport | undefined;
   try {
     check();
-    stage = "SOURCE";
+    stage = enter("SOURCE");
     const fetcher =
       deps.fetcher ??
       createSafeImageFetcher({
@@ -266,7 +274,7 @@ export async function prepareCompositeImageCore<
     check();
     const productBytes = product ? await fetchSource(product) : null;
     check();
-    stage = "TRANSFORM";
+    stage = enter("TRANSFORM");
     const rendered = await bounded(
       () =>
         strategy.render({
@@ -322,7 +330,7 @@ export async function prepareCompositeImageCore<
       width: verified.width,
       height: verified.height,
     });
-    stage = "R2";
+    stage = enter("R2");
     transport = (deps.transportFactory ?? createBrandR2S3Transport)(input.r2);
     check();
     await bounded(
@@ -339,7 +347,7 @@ export async function prepareCompositeImageCore<
       controller.signal,
     );
     check();
-    stage = "PUBLIC_PROBE";
+    stage = enter("PUBLIC_PROBE");
     const probe =
       deps.probe ??
       createShopBrandPublicMediaProbe(
@@ -357,7 +365,7 @@ export async function prepareCompositeImageCore<
       controller.signal,
     );
     check();
-    stage = "READY";
+    stage = enter("READY");
     return {
       kind: "READY",
       image: prepared,
