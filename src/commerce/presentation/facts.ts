@@ -1,3 +1,4 @@
+import { catalogueLimitations } from "./catalogue-limitations.js";
 import { z } from "zod";
 import {
   CommerceProductStockSchema,
@@ -120,6 +121,8 @@ export function renderCommerceProductFacts(
         ...new Set(factLines.filter((line) => !selectedLines.includes(line))),
       );
       if (selectedLines.length) lines.push(`${selected}:`, ...selectedLines);
+      if (f.options.items.some((option) => option.values.length > 1))
+        lines.push(catalogueLimitations[locale][1]);
       if (
         !f.description.text &&
         !f.attributes.items.some((a) => a.values.length) &&

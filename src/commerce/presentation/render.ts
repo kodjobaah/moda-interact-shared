@@ -1,3 +1,4 @@
+import { catalogueLimitations } from "./catalogue-limitations.js";
 import { createInternationalizationRuntime } from "../../internationalization.js";
 import type { ModaSupportedLanguageTag } from "../../internationalization.js";
 import { recommendationMessage } from "./messages.js";
@@ -101,8 +102,11 @@ export function renderRecommendationReply(input: {
       if (offer.kind !== "free-shipping")
         lines.push(t("checkoutQualification"));
     }
-    if (product.url !== null)
-      lines.push(t("productLink", { url: product.url }));
+    lines.push(
+      product.url === null
+        ? catalogueLimitations[input.locale][0]
+        : t("productLink", { url: product.url }),
+    );
   }
   if (input.includeNoVerifiedOffer && (input.products?.length ?? 0) > 0)
     lines.push(t("noVerifiedOffer"));

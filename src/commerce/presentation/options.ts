@@ -1,3 +1,4 @@
+import { catalogueLimitations } from "./catalogue-limitations.js";
 import { recommendationMessage } from "./messages.js";
 import { z } from "zod";
 import {
@@ -81,6 +82,9 @@ export function renderProductOptionFacts(
                 `${o.name}: ${o.values.length ? o.values.join(", ") : unavailable}`,
             )
           : [unavailable]),
+        ...(f.options.items.some((option) => option.values.length > 1)
+          ? [catalogueLimitations[locale][1]]
+          : []),
         ...(f.selectedOptions.length
           ? [
               `${selected}:`,

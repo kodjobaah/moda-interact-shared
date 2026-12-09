@@ -52,6 +52,7 @@ test("verified product-only catalogue recommendation without a URL composes with
   assert.match(result.body, /10\.00/);
   assert.match(result.body, /12\.00/);
   assert.match(result.body, /SAVE10/);
+  assert.match(result.body, /verify a link to the product page/);
   assert.doesNotMatch(result.body, /https?:\/\/|null|undefined/);
 });
 
