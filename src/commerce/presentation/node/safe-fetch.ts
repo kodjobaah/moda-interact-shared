@@ -62,6 +62,7 @@ export interface SafeImageFetcherOptions {
   /** Narrow deployments can prohibit redirects and lower the byte ceiling. */
   maxRedirects?: number;
   maxBytes?: number;
+  timeoutMs?: number;
 }
 
 function safeUrl(input: string): URL {
@@ -262,6 +263,13 @@ export function createSafeImageFetcher(
   const request = options.request ?? pinnedHttpsRequest;
   const maxRedirects = options.maxRedirects ?? MAX_REDIRECTS;
   const maxBytes = options.maxBytes ?? SHOP_BRAND_MAX_SOURCE_BYTES;
+  const timeoutMs = options.timeoutMs ?? DEADLINE_MS;
+  if (
+    !Number.isSafeInteger(timeoutMs) ||
+    timeoutMs < 1 ||
+    timeoutMs > 2_147_483_647
+  )
+    throw new RangeError("Invalid image fetch timeout.");
   return {
     async fetch(
       sourceUrl: string,
@@ -276,7 +284,7 @@ export function createSafeImageFetcher(
         });
       const timer = setTimeout(
         () => controller.abort(new ShopBrandMediaError("SOURCE_TIMEOUT", true)),
-        DEADLINE_MS,
+        timeoutMs,
       );
       try {
         let next = safeUrl(sourceUrl);

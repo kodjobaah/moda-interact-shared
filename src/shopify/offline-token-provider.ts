@@ -318,7 +318,7 @@ export type ShopifyOfflineDatabase = Readonly<{
     work: (transaction: ShopifyOfflineTransaction) => Promise<T>,
     options: Readonly<{
       maxWait: 5000;
-      timeout: 20000;
+      timeout: number;
       isolationLevel: "ReadCommitted";
     }>,
   ): Promise<T>;
@@ -430,7 +430,11 @@ function mapDatabaseError(error: unknown): ShopifyOfflineTokenError {
   return new ShopifyOfflineTokenError("PERSISTENCE_UNAVAILABLE");
 }
 
-function createDeadline(signal?: AbortSignal): Readonly<{
+function createDeadline(
+  signal: AbortSignal | undefined,
+  operationTimeoutMs: number,
+): Readonly<{
+  operationTimeoutMs: number;
   signal: AbortSignal;
   dispose(): void;
   check(): void;
@@ -441,11 +445,12 @@ function createDeadline(signal?: AbortSignal): Readonly<{
   const timer = setTimeout(() => {
     expired = true;
     controller.abort();
-  }, OPERATION_BUDGET_MS);
+  }, operationTimeoutMs);
   const onAbort = () => controller.abort(signal?.reason);
   if (signal?.aborted) onAbort();
   signal?.addEventListener("abort", onAbort, { once: true });
   return {
+    operationTimeoutMs,
     signal: controller.signal,
     dispose() {
       clearTimeout(timer);
@@ -528,10 +533,39 @@ export function createShopifyOfflineTokenProvider(
     readOAuth: () => Promise<Readonly<{ apiKey: string; apiSecret: string }>>;
     fetch: typeof fetch;
     now?: () => number;
+    readTimeouts?: () => Promise<
+      Readonly<{
+        operationTimeoutMs: number;
+        refreshTimeoutMs: number;
+      }>
+    >;
     onEvent?: (event: ShopifyOfflineRefreshEvent) => void;
   }>,
 ): ShopifyOfflineTokenProvider {
   const now = input.now ?? Date.now;
+  async function readTimeouts() {
+    const value = await input.readTimeouts?.();
+    const operationTimeoutMs = value?.operationTimeoutMs ?? OPERATION_BUDGET_MS;
+    const refreshTimeoutMs =
+      value?.refreshTimeoutMs ?? REFRESH_NETWORK_BUDGET_MS;
+    if (
+      [operationTimeoutMs, refreshTimeoutMs].some(
+        (timeout) =>
+          !Number.isSafeInteger(timeout) ||
+          timeout < 1 ||
+          timeout > 2_147_478_647,
+      )
+    )
+      fail("OAUTH_CONFIG_UNAVAILABLE");
+    return { operationTimeoutMs, refreshTimeoutMs };
+  }
+  const transactionOptions = (deadline: ReturnType<typeof createDeadline>) => ({
+    ...TX_OPTIONS,
+    timeout: Math.max(
+      TX_OPTIONS.timeout,
+      deadline.operationTimeoutMs + TX_OPTIONS.maxWait,
+    ),
+  });
   function notify(event: ShopifyOfflineRefreshEvent): void {
     try {
       // Promise resolution also isolates rejected promises/thenables from adapters.
@@ -648,7 +682,7 @@ export function createShopifyOfflineTokenProvider(
           }
           deadline.check();
           return value;
-        }, TX_OPTIONS),
+        }, transactionOptions(deadline)),
       );
       return result;
     } catch (error) {
@@ -673,7 +707,8 @@ export function createShopifyOfflineTokenProvider(
     shopId: string,
     options?: Readonly<{ signal?: AbortSignal }>,
   ): Promise<OfflineCredentialSnapshot> {
-    const deadline = createDeadline(options?.signal);
+    const { operationTimeoutMs, refreshTimeoutMs } = await readTimeouts();
+    const deadline = createDeadline(options?.signal, operationTimeoutMs);
     let attempt:
       { operationId: string; shopId: string; startedAt: number } | undefined;
     const outcome = { remoteSucceeded: false };
@@ -744,7 +779,7 @@ export function createShopifyOfflineTokenProvider(
           const refreshController = new AbortController();
           const refreshTimeout = setTimeout(
             () => refreshController.abort(),
-            REFRESH_NETWORK_BUDGET_MS,
+            refreshTimeoutMs,
           );
           const onAbort = () => refreshController.abort();
           context.signal.addEventListener("abort", onAbort, { once: true });
@@ -896,7 +931,8 @@ export function createShopifyOfflineTokenProvider(
     work: (context: LockedSessionContext) => Promise<T>,
     options?: Readonly<{ signal?: AbortSignal }>,
   ): Promise<T> {
-    const deadline = createDeadline(options?.signal);
+    const { operationTimeoutMs } = await readTimeouts();
+    const deadline = createDeadline(options?.signal, operationTimeoutMs);
     try {
       deadline.check();
       const shop = await resolveShop(shopId, deadline);
@@ -916,7 +952,8 @@ export function createShopifyOfflineTokenProvider(
   ): Promise<T> {
     if (typeof integrationDomain !== "string" || !integrationDomain.trim())
       fail("INVALID_SESSION");
-    const deadline = createDeadline();
+    const { operationTimeoutMs } = await readTimeouts();
+    const deadline = createDeadline(undefined, operationTimeoutMs);
     try {
       return await input.prisma.$transaction(async (tx) => {
         await tx.$executeRawUnsafe("SET LOCAL lock_timeout = '5s'");
@@ -944,7 +981,7 @@ export function createShopifyOfflineTokenProvider(
         }
         deadline.check();
         return value;
-      }, TX_OPTIONS);
+      }, transactionOptions(deadline));
     } catch (error) {
       if (error instanceof CallbackFailure) throw error.value;
       if (error instanceof ShopifyOfflineTokenError) throw error;

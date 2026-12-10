@@ -31,6 +31,7 @@ export type RecoveryCompositePreparationInput = {
   r2: ShopBrandR2Credentials;
   signal?: AbortSignal;
   deadlineAt?: number;
+  maxBudgetMs?: number;
 };
 export type RecoveryCompositePreparationDependencies = {
   fetcher?: SafeFetcher;

@@ -324,7 +324,7 @@ test("V2 reuses the original single media budget, immutable storage/public probe
   assert.equal(result.kind, "OMITTED");
   if (result.kind === "OMITTED") assert.equal(result.reason, "MEDIA_DEADLINE");
   assert.equal(h.counts().closes, 1);
-  const elapsed = await harness();
+  const elapsed = await harness(A, false);
   let now = 10000;
   elapsed.deps.now = () => now;
   elapsed.deps.fetcher = {
@@ -338,6 +338,17 @@ test("V2 reuses the original single media budget, immutable storage/public probe
     "OMITTED",
   );
   assert.equal(elapsed.counts().puts, 0);
+  now = 10_000;
+  assert.equal(
+    (
+      await prepareRecoveryCompositeImageV2(
+        { ...elapsed.input, maxBudgetMs: 12_000 },
+        elapsed.deps,
+      )
+    ).kind,
+    "READY",
+  );
+  assert.equal(elapsed.counts().puts, 1);
 });
 
 test("current preparer independently verifies sources/output and never uploads forged bytes", async () => {

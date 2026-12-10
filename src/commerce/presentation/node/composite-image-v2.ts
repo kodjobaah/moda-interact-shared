@@ -138,6 +138,7 @@ export async function prepareRecoveryCompositeImageV2(
         },
       },
       start,
+      input.maxBudgetMs,
     );
   } catch {
     return {

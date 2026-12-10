@@ -56,6 +56,7 @@ export type ConversationProductImagePreparationInput = {
   signal?: AbortSignal;
   /** Original turn deadline in epoch milliseconds. A caller may instead supply an already bounded child signal. */
   deadlineAt?: number;
+  maxBudgetMs?: number;
 };
 export type ConversationProductImagePreparationDependencies = {
   fetcher?: SafeFetcher;
@@ -138,9 +139,12 @@ export async function prepareConversationProductImage(
 ): Promise<ConversationProductImagePreparation> {
   const now = deps.now ?? Date.now,
     start = now();
+  const maxBudgetMs = input.maxBudgetMs ?? 5_000;
   const duration = () => {
     const elapsed = now() - start;
-    return Number.isFinite(elapsed) ? Math.max(0, Math.min(5000, elapsed)) : 0;
+    return Number.isFinite(elapsed) && Number.isFinite(maxBudgetMs)
+      ? Math.max(0, Math.min(maxBudgetMs, elapsed))
+      : 0;
   };
   let stage: ConversationProductImageStage = "CONFIGURATION";
   const omitted = (
@@ -153,10 +157,12 @@ export async function prepareConversationProductImage(
   });
   const budget =
     input.deadlineAt === undefined
-      ? 5000
-      : Math.min(5000, input.deadlineAt - start - 1000);
+      ? maxBudgetMs
+      : Math.min(maxBudgetMs, input.deadlineAt - start - 1_000);
   if (
     !Number.isFinite(start) ||
+    !Number.isSafeInteger(maxBudgetMs) ||
+    maxBudgetMs > 2_147_483_647 ||
     !Number.isFinite(budget) ||
     budget <= 0 ||
     input.signal?.aborted
@@ -203,10 +209,9 @@ export async function prepareConversationProductImage(
     stage = "SOURCE";
     const fetched = await bounded(
       () =>
-        (deps.fetcher ?? createSafeImageFetcher()).fetch(
-          source.data.sourceUrl,
-          controller.signal,
-        ),
+        (
+          deps.fetcher ?? createSafeImageFetcher({ timeoutMs: maxBudgetMs })
+        ).fetch(source.data.sourceUrl, controller.signal),
       controller.signal,
     );
     checkDeadline();
@@ -260,6 +265,7 @@ export async function prepareConversationProductImage(
       deps.probe ??
       createShopBrandPublicMediaProbe(
         createSafeImageFetcher({
+          timeoutMs: maxBudgetMs,
           maxRedirects: 0,
           maxBytes: 5 * 1024 * 1024 - 1,
         }),

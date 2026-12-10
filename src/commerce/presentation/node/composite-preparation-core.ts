@@ -158,6 +158,8 @@ export async function prepareCompositeImageCore<
       : Math.min(maxBudgetMs, input.deadlineAt - start - 1_000);
   if (
     !Number.isFinite(start) ||
+    !Number.isSafeInteger(maxBudgetMs) ||
+    maxBudgetMs > 2_147_483_647 ||
     !Number.isFinite(budget) ||
     budget <= 0 ||
     input.signal?.aborted
@@ -250,6 +252,7 @@ export async function prepareCompositeImageCore<
     const fetcher =
       deps.fetcher ??
       createSafeImageFetcher({
+        timeoutMs: maxBudgetMs,
         maxRedirects: 0,
         maxBytes: 5 * 1024 * 1024 - 1,
       });
@@ -352,6 +355,7 @@ export async function prepareCompositeImageCore<
       deps.probe ??
       createShopBrandPublicMediaProbe(
         createSafeImageFetcher({
+          timeoutMs: maxBudgetMs,
           maxRedirects: 0,
           maxBytes: 5 * 1024 * 1024 - 1,
         }),
