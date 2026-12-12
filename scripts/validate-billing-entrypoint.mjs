@@ -86,4 +86,30 @@ for (const target of [billingExport.import, billingExport.types]) {
   );
 }
 
-console.log("billing entrypoint and declaration validated");
+const billingNodeExport = packageJson.exports["./billing/node"];
+const billingNode =
+  await import("@modainteract/moda-interact-shared/billing/node");
+assert.equal(
+  typeof billingNode.ensureShopifyLifetimeRecoveryCredits,
+  "function",
+);
+assert.equal(typeof billingNode.lockShopifyShopRemovalIdentity, "function");
+assert.equal(typeof billing.ensureShopifyLifetimeRecoveryCredits, "undefined");
+for (const target of [billingNodeExport.import, billingNodeExport.types]) {
+  assert.equal(packedFiles.has(target.slice(2)), true);
+}
+const billingNodeDeclaration = readFileSync(
+  resolve(root, billingNodeExport.types),
+  "utf8",
+);
+for (const typeName of [
+  "ShopifyLifetimeRecoveryCreditGrantInput",
+  "ShopifyLifetimeRecoveryCreditGrantResult",
+  "ShopifyLifetimeRecoveryCreditGrantTransaction",
+]) {
+  assert.match(billingNodeDeclaration, new RegExp(typeName));
+}
+
+console.log(
+  "billing and server billing entrypoints and declarations validated",
+);

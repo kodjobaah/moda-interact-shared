@@ -1,6 +1,6 @@
 {
   "name": "@modainteract/moda-interact-shared",
-  "version": "6.3.9",
+  "version": "6.4.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -19,6 +19,10 @@
     "./billing": {
       "types": "./dist/billing.d.ts",
       "import": "./dist/billing.js"
+    },
+    "./billing/node": {
+      "types": "./dist/billing/node.d.ts",
+      "import": "./dist/billing/node.js"
     },
     "./recovery-policy": {
       "types": "./dist/recovery-policy.d.ts",

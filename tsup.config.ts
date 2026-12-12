@@ -16,6 +16,7 @@ export default defineConfig({
     "merchant-knowledge": "src/merchant-knowledge.ts",
     "merchant-knowledge/node": "src/merchant-knowledge.node.ts",
     billing: "src/billing.ts",
+    "billing/node": "src/billing/node.ts",
     "recovery-policy": "src/recovery-policy.ts",
     "ai-response-delay": "src/ai-response-delay.ts",
     "recovery-offer-proof": "src/recovery-offer-proof.ts",
