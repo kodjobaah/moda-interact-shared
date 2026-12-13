@@ -29,6 +29,8 @@ export default defineConfig({
     "security/credentials/node": "src/security/credentials/node.ts",
     "shopify/index": "src/shopify/index.ts",
     "identity/index": "src/identity/index.ts",
+    "customer-erasure/index": "src/customer-erasure/index.ts",
+    "customer-erasure/node": "src/customer-erasure/node.ts",
     "woocommerce/index": "src/woocommerce/index.ts",
     "shopify/node": "src/shopify/node.ts",
     "logging/index": "src/logging/index.ts",

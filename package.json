@@ -1,6 +1,6 @@
 {
   "name": "@modainteract/moda-interact-shared",
-  "version": "6.4.0",
+  "version": "6.5.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -62,6 +62,14 @@
       "import": "./dist/identity/index.js"
     },
     "./identity/fixtures": "./fixtures/identity-v1.json",
+    "./customer-erasure": {
+      "types": "./dist/customer-erasure/index.d.ts",
+      "import": "./dist/customer-erasure/index.js"
+    },
+    "./customer-erasure/node": {
+      "types": "./dist/customer-erasure/node.d.ts",
+      "import": "./dist/customer-erasure/node.js"
+    },
     "./woocommerce": {
       "types": "./dist/woocommerce/index.d.ts",
       "import": "./dist/woocommerce/index.js"
