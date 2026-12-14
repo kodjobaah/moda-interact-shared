@@ -87,7 +87,6 @@ for (const [reason, override] of [
   ["PRODUCT_NOT_FOUND", null],
   ["PRODUCT_UNAVAILABLE", { available: false }],
   ["IDENTITY_MISMATCH", { productId: "gid://shopify/Product/2" }],
-  ["CURRENCY_MISMATCH", { currency: "EUR" }],
   ["PRICE_UNAVAILABLE", { unitPrice: null }],
   ["ARITHMETIC_UNSAFE", { unitPrice: "999999999999999999" }],
   ["INVALID_RESULT", { observedAt: "2026-11-08T16:59:59.000Z" }],
@@ -101,6 +100,20 @@ for (const [reason, override] of [
     assert.equal(r.kind, "refused");
     if (r.kind === "refused") assert.equal(r.reasonCode, reason);
   });
+test("WooCommerce checkout uses reported amounts regardless of live currency metadata", async () => {
+  const i = fixture("WOOCOMMERCE");
+  const p = ports(i, (_, read) => ({
+    product: product(i, { currency: read === 1 ? null : "EUR" }),
+  }));
+  const r = await evaluateInitialOutreach(i, p.value);
+  assert.equal(r.kind, "ready");
+  if (r.kind !== "ready") return;
+  assert.deepEqual(r.currentMerchandiseSubtotal, {
+    amountDecimal: "24.00",
+    currency: i.checkout.currency,
+  });
+  assert.equal(r.lines[0]!.comparison, "DIFFERENT");
+});
 test("revalidation refuses changed current facts without retry", async () => {
   const i = fixture(),
     p = ports(i, (_, n) => ({

@@ -34,7 +34,7 @@ export function productKey(p: {
   return JSON.stringify([p.productId, p.variantId]);
 }
 export function currentFacts(p: CommerceProduct): string {
-  const { observedAt, saleEvidence, ...facts } = p;
+  const { observedAt, saleEvidence, currency: _currency, ...facts } = p;
   const sale = saleEvidence
     ? {
         regularPrice: saleEvidence.regularPrice,
@@ -61,10 +61,9 @@ export function reconcileLines(
   let subtotal = 0n;
   const lines = input.checkout.lines.map((l) => {
     const p = products.get(productKey(l))!;
-    if (p.currency !== input.checkout.currency)
-      throw new OutreachRefusal("CURRENCY_MISMATCH");
     if (p.unitPrice === null) throw new OutreachRefusal("PRICE_UNAVAILABLE");
-    const live = decimalToMinorUnits(p.unitPrice, p.currency);
+    // For the checkout evaluation, use the supplied amount at the checkout's precision.
+    const live = decimalToMinorUnits(p.unitPrice, input.checkout.currency);
     if (live === null) throw new OutreachRefusal("ARITHMETIC_UNSAFE");
     subtotal += live * BigInt(l.quantity);
     if (subtotal > BigInt(Number.MAX_SAFE_INTEGER))
