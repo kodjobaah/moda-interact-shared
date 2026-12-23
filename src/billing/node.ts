@@ -1,3 +1,11 @@
+export {
+  claimablePromotionModes,
+  isPromotionTypeEligible,
+  readFirstPaidPromotionPeriod,
+  type FirstPaidPromotionPeriod,
+  type PromotionEligibilityType,
+} from "./first-paid-promotion.js";
+
 const LIFETIME_COUNTER = "LIFETIME_FREE_RECOVERY_CREDITS";
 const POSTGRES_INT_MAX = 2_147_483_647;
 
