@@ -104,7 +104,11 @@ function errorReason(e: unknown): RefusalReason {
     code === "BUDGET_EXHAUSTED"
   )
     return code;
-  if (code === "UNAVAILABLE" || code === "PROVIDER_UNAVAILABLE")
+  if (
+    code === "UNAVAILABLE" ||
+    code === "PROVIDER_UNAVAILABLE" ||
+    code === "THROTTLED"
+  )
     return "PROVIDER_UNAVAILABLE";
   if (e instanceof Error && e.name === "AbortError") return "CANCELLED";
   if (e instanceof Error && e.name === "TimeoutError") return "DEADLINE";
@@ -271,7 +275,7 @@ export async function evaluateInitialOutreach(
       if (bytes(value) > 32768) throw new OutreachRefusal("RESULT_TOO_LARGE");
       const parsed = CommerceToolOutputs[name].parse(value);
       if ("outcome" in parsed)
-        throw new OutreachRefusal("PROVIDER_UNAVAILABLE");
+        throw new OutreachRefusal("PROVIDER_UNAVAILABLE", parsed.reasonCode);
       return parsed as z.infer<(typeof CommerceToolOutputs)[N]>;
     });
   }
@@ -388,10 +392,35 @@ export async function evaluateInitialOutreach(
       }
       return details;
     }
+    const unavailableCandidates = new Set<string>();
+    async function readCandidateDetails(id: string, option: Offer | null) {
+      try {
+        const details = await readDetails(id, option);
+        unavailableCandidates.delete(id);
+        return {
+          status: "OK" as const,
+          data: { details },
+          renderedText: "Verified checkout discount details",
+        };
+      } catch (error) {
+        if (
+          !(error instanceof OutreachRefusal) ||
+          !["PROVIDER_UNAVAILABLE", "DEADLINE"].includes(error.code)
+        )
+          throw error;
+        check();
+        unavailableCandidates.add(id);
+        return {
+          status: "ERROR" as const,
+          code: error.code === "DEADLINE" ? "DEADLINE" : "UNAVAILABLE",
+          retryable: false,
+        };
+      }
+    }
     let decision: OfferDecision = noOffer("POLICY_NONE");
     if (input.policy.mode === "FIXED") {
       for (const id of input.policy.authorisedDiscountIds)
-        await readDetails(id, null);
+        await readCandidateDetails(id, null);
     } else if (input.policy.mode === "AI_BEST_APPLICABLE") {
       const history: unknown[] = [];
       let nextCursor: string | null = null;
@@ -474,7 +503,7 @@ export async function evaluateInitialOutreach(
               observed.size === 0
             ) {
               const option = options.values().next().value!;
-              await readDetails(option.offerId, option);
+              await readCandidateDetails(option.offerId, option);
             }
             break;
           }
@@ -537,7 +566,7 @@ export async function evaluateInitialOutreach(
               Object.keys(call.arguments).length === 0
             ) {
               const option = options.values().next().value!;
-              await readDetails(option.offerId, option);
+              await readCandidateDetails(option.offerId, option);
               choice = {
                 kind: "CHECKOUT_DISCOUNT",
                 offerIds: [option.offerId],
@@ -553,14 +582,12 @@ export async function evaluateInitialOutreach(
                 "INVALID_RESULT",
                 "Model requested discount details without a matching observed option",
               );
-            const details = await readDetails(args.offerId, option);
+            const result = await readCandidateDetails(args.offerId, option);
             history.push({
               tool: call.name,
               result: {
                 contractVersion: "commerce.v1",
-                status: "OK",
-                data: { details },
-                renderedText: "Verified checkout discount details",
+                ...result,
               },
             });
           }
@@ -573,9 +600,14 @@ export async function evaluateInitialOutreach(
         choice.offerIds.some((id) => !options.has(id))
       )
         throw new OutreachRefusal("INVALID_RESULT");
-      decision = choose(
+      const availableChoices =
         choice.kind === "CHECKOUT_DISCOUNT"
-          ? choice.offerIds
+          ? choice.offerIds.filter((id) => !unavailableCandidates.has(id))
+          : [];
+      decision = choose(
+        availableChoices.length ||
+          (choice.kind === "CHECKOUT_DISCOUNT" && !unavailableCandidates.size)
+          ? availableChoices
           : [...observed.values()]
               .filter(
                 (o) =>
@@ -584,7 +616,7 @@ export async function evaluateInitialOutreach(
               )
               .map((o) => o.offer.offerId)
               .sort(),
-        incomplete,
+        incomplete || unavailableCandidates.size > 0,
       );
     }
     function choose(
@@ -690,7 +722,7 @@ export async function evaluateInitialOutreach(
       });
       decision = choose(
         ranked.map((candidate) => candidate.id),
-        false,
+        unavailableCandidates.size > 0,
       );
     }
     stage = "REVALIDATE";

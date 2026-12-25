@@ -60,6 +60,8 @@ export type RunnerTool = {
 export type RunCommerceTurnInput = {
   /** Host opt-in; production SDK consumers use strict native IDs and paired messages. */
   toolProtocol?: "native";
+  /** Keep independent read results when a tool has a temporary availability failure. */
+  allowPartialToolResults?: boolean;
   /** Trusted service context only; never copied from model or tool arguments. */
   executionPurpose?: import("../definitions.js").CommerceExecutionPurpose;
   platform?: "SHOPIFY" | "WOOCOMMERCE";

@@ -168,6 +168,79 @@ test("natural text after authorised tool completion is a valid final response", 
   assert.equal(f.counts().tools, 1);
 });
 
+for (const handles of [
+  ["coat", "hat"],
+  ["hat", "coat"],
+]) {
+  test(`independent verified result survives unavailable lookup in order ${handles.join(", ")}`, async () => {
+    const reply =
+      "The coat is made of wool. I couldn’t verify the hat right now.";
+    const f = fixture(
+      [
+        {
+          calls: handles.map((handle, index) => ({
+            id: `call_${index + 1}`,
+            name: exampleTool.name,
+            arguments: { handle },
+          })),
+          outputTokens: 20,
+        },
+        {
+          calls: [
+            {
+              id: "call_3",
+              name: exampleTool.name,
+              arguments: { handle: "coat-details" },
+            },
+          ],
+          outputTokens: 10,
+        },
+        { calls: [], text: reply, outputTokens: 18 },
+      ],
+      true,
+    );
+    f.input.toolProtocol = "native";
+    f.input.allowPartialToolResults = true;
+    const requestedHandles: unknown[] = [];
+    f.input.dependencies.tools[0]!.execute = async ({ handle }) => {
+      requestedHandles.push(handle);
+      if (handle === "hat")
+        return {
+          contractVersion: "commerce.v1",
+          status: "ERROR",
+          code: "UNAVAILABLE",
+          retryable: false,
+        };
+      return {
+        contractVersion: "commerce.v1",
+        status: "OK",
+        data: {
+          source: "SHOPIFY_STOREFRONT",
+          values:
+            handle === "coat-details"
+              ? { material: "Wool" }
+              : { title: "Coat", detailsHandle: "coat-details" },
+        },
+        renderedText: "Coat",
+      };
+    };
+    const result = await runCommerceTurn(f.input);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    if (!result.ok) return;
+    assert.equal(result.result.answerKind, "ANSWER");
+    assert.equal(result.result.replyText, reply);
+    assert.equal(result.usage.remoteCalls, 3);
+    assert.deepEqual(requestedHandles, [...handles, "coat-details"]);
+    assert.deepEqual(
+      f.requests[1]?.messages.map(
+        (message) => (message as { result: { status: string } }).result.status,
+      ),
+      handles.map((handle) => (handle === "hat" ? "ERROR" : "OK")),
+    );
+    assert.match(JSON.stringify(f.requests[2]?.messages), /Wool/);
+  });
+}
+
 test("natural text cannot bypass required pinned response details", async () => {
   const f = fixture([{ calls: [], text: "Natural reply", outputTokens: 8 }]);
   f.input.manifest.responseContract.detailsSchema = {

@@ -75,6 +75,11 @@ export async function executeToolCalls(input: {
         result,
       });
   };
+  const canContinueAfter = (code: string) =>
+    input.source.allowPartialToolResults &&
+    ["UNAVAILABLE", "THROTTLED", "DEADLINE"].includes(code);
+  const requiresToolReferral = (code: string) =>
+    !["INVALID_INPUT", "NOT_FOUND"].includes(code) && !canContinueAfter(code);
 
   toolCalls: for (const [callIndex, call] of input.step.calls.entries()) {
     input.runtime.checkCancellationAndDeadline();
@@ -204,18 +209,30 @@ export async function executeToolCalls(input: {
       });
       remoteCalls += 1;
       input.onRemoteCall?.(remoteCalls);
-      const raw = await input.runtime.bounded(
-        (signal) => tool.execute(args.data, signal),
-        10000,
-        {
+      const raw = await input.runtime
+        .bounded((signal) => tool.execute(args.data, signal), 10000, {
           stage: "tool.execute",
           reasonCode: "TOOL_EXECUTION_FAILED",
           toolName: call.name,
           modelStep: input.modelStep,
           attempt,
           remoteCallNumber,
-        },
-      );
+        })
+        .catch((error: unknown) => {
+          if (
+            !input.source.allowPartialToolResults ||
+            !(error instanceof RunnerFailure) ||
+            error.diagnostic?.reasonCode !== "OPERATION_TIMEOUT"
+          )
+            throw error;
+          input.runtime.checkCancellationAndDeadline();
+          return {
+            contractVersion: "commerce.v1",
+            status: "ERROR",
+            code: "DEADLINE",
+            retryable: false,
+          };
+        });
       let rawSize: number;
       try {
         rawSize = jsonBytes(raw);
@@ -341,6 +358,7 @@ export async function executeToolCalls(input: {
           modelStep: input.modelStep,
         });
       if (
+        !(result.status === "ERROR" && canContinueAfter(result.code)) &&
         !(await input.runtime.bounded(
           (signal) => tool.isAuthorized(grant, signal),
           10000,
@@ -378,10 +396,7 @@ export async function executeToolCalls(input: {
         durationMs,
         remoteCallNumber,
       });
-      if (
-        result.status === "ERROR" &&
-        !["INVALID_INPUT", "NOT_FOUND"].includes(result.code)
-      )
+      if (result.status === "ERROR" && requiresToolReferral(result.code))
         requiredReferral =
           result.code === "DENIED" || requiredReferral === "TOOL_REVOKED"
             ? "TOOL_REVOKED"
@@ -390,6 +405,8 @@ export async function executeToolCalls(input: {
         attempt === 1 &&
         result.status === "ERROR" &&
         result.retryable &&
+        (!input.source.allowPartialToolResults ||
+          remoteCalls < input.prepared.budgets.remoteCalls) &&
         (result.code === "UNAVAILABLE" || result.code === "THROTTLED")
       ) {
         safeLog(input.logger, "warn", "commerce.turn.tool.retry", {
@@ -417,7 +434,7 @@ export async function executeToolCalls(input: {
           toolName: call.name,
           modelStep: input.modelStep,
         });
-      if (!["INVALID_INPUT", "NOT_FOUND"].includes(result.code))
+      if (requiresToolReferral(result.code))
         requiredReferral =
           result.code === "DENIED" || requiredReferral === "TOOL_REVOKED"
             ? "TOOL_REVOKED"

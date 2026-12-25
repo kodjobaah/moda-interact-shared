@@ -255,6 +255,7 @@ export function prepareCommerceTurn(
     input.executionPurpose
       ? [manifest.purposeProfile!.behaviourPrompt]
       : manifest.featureBehaviours.map((feature) => feature.behaviourPrompt),
+    input.allowPartialToolResults,
   );
   const instructions =
     currentCustomerMessages === undefined

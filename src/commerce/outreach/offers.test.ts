@@ -69,6 +69,46 @@ test("FIXED no eligible offer succeeds, changed selected offer refuses", async (
   r = await evaluateInitialOutreach(i, p.value);
   assert.equal(r.kind === "refused" && r.reasonCode, "CURRENT_FACTS_CHANGED");
 });
+
+for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const) {
+  for (const ids of [
+    ["missing", "offer-1"],
+    ["offer-1", "missing"],
+  ]) {
+    test(`${platform} retains a verified coupon despite an unavailable candidate in order ${ids.join(", ")}`, async () => {
+      const i = fixture(platform);
+      i.policy = { mode: "FIXED", authorisedDiscountIds: ids };
+      const d = details();
+      d.facts.provider = platform;
+      if (d.facts.targeting.kind === "PRODUCTS") {
+        d.facts.targeting.includedProductIds = [i.checkout.lines[0]!.productId];
+      }
+      if (platform === "WOOCOMMERCE") d.facts.individualUse = false;
+      const p = ports(i, (call) => {
+        if (call.name === "commerce_get_product")
+          return { product: product(i) };
+        assert.equal(call.name, "commerce_get_discount_details");
+        return call.arguments.offerId === "missing"
+          ? { outcome: "UNAVAILABLE", reasonCode: "TEMPORARY_UNAVAILABLE" }
+          : { details: d };
+      });
+      const result = await evaluateInitialOutreach(i, p.value);
+      assert.equal(result.kind, "ready");
+      if (result.kind !== "ready") return;
+      assert.equal(result.offerDecision.kind, "CHECKOUT_DISCOUNT");
+      assert.equal(result.offerDecision.discoveryIncomplete, true);
+      if (result.offerDecision.kind !== "CHECKOUT_DISCOUNT") return;
+      assert.deepEqual(result.offerDecision.group.offerIds, ["offer-1"]);
+      assert.ok(
+        result.toolActivity.some(
+          (call) =>
+            call.toolName === "commerce_get_discount_details" &&
+            call.status === "ERROR",
+        ),
+      );
+    });
+  }
+}
 for (const withCallIds of [false, true])
   test(`AI bounded identifier graph lists then details then submit (call IDs: ${withCallIds})`, async () => {
     const i = fixture();
@@ -146,6 +186,71 @@ for (const withCallIds of [false, true])
       ],
     );
   });
+test("AI can choose a verified coupon after receiving both candidate outcomes", async () => {
+  const i = fixture();
+  i.policy.mode = "AI_BEST_APPLICABLE";
+  const valid = details();
+  const unavailable = details("missing");
+  const p = ports(i, (call) => {
+    if (call.name === "commerce_get_product") return { product: product(i) };
+    if (call.name === "commerce_get_discount_options") {
+      return {
+        mode: i.policy.mode,
+        offers: [unavailable.offer, valid.offer],
+        truncated: false,
+      };
+    }
+    return call.arguments.offerId === unavailable.offer.offerId
+      ? { outcome: "UNAVAILABLE", reasonCode: "TEMPORARY_UNAVAILABLE" }
+      : { details: valid };
+  });
+  let steps = 0;
+  p.value.modelInvoker = {
+    async invoke(request) {
+      if (++steps === 1) {
+        return {
+          outputTokens: 10,
+          calls: [{ name: "commerce_get_discount_options", arguments: {} }],
+        };
+      }
+      if (steps === 2) {
+        return {
+          outputTokens: 10,
+          calls: [unavailable, valid].map(({ offer }) => ({
+            name: "commerce_get_discount_details",
+            arguments: { offerId: offer.offerId },
+          })),
+        };
+      }
+      assert.deepEqual(
+        request.messages
+          .slice(-2)
+          .map(
+            (message) =>
+              (message as { result: { status: string } }).result.status,
+          ),
+        ["ERROR", "OK"],
+      );
+      return {
+        outputTokens: 10,
+        calls: [
+          {
+            name: "submitInitialOutreachOffer",
+            arguments: {
+              kind: "CHECKOUT_DISCOUNT",
+              offerIds: [valid.offer.offerId],
+            },
+          },
+        ],
+      };
+    },
+  };
+  const result = await evaluateInitialOutreach(i, p.value);
+  assert.equal(result.kind, "ready");
+  if (result.kind !== "ready") return;
+  assert.equal(result.offerDecision.kind, "CHECKOUT_DISCOUNT");
+  assert.equal(result.offerDecision.discoveryIncomplete, true);
+});
 test("AI normalizes an empty initial cursor and requires the returned cursor for the next page", async () => {
   for (const secondCursor of ["next-page", ""]) {
     const i = fixture();
