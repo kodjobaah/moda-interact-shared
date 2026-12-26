@@ -51,13 +51,18 @@ export type ConversationProductImagePreparation =
 export type ConversationProductImagePreparationInput = {
   source: ConversationProductImageSource;
   publicOrigin: string;
-  bucketName: string;
-  r2: ShopBrandR2Credentials;
   signal?: AbortSignal;
   /** Original turn deadline in epoch milliseconds. A caller may instead supply an already bounded child signal. */
   deadlineAt?: number;
   maxBudgetMs?: number;
-};
+} & (
+  | { bucketName: string; r2: ShopBrandR2Credentials; previewStorage?: never }
+  | {
+      previewStorage: (bytes: Buffer, signal: AbortSignal) => Promise<string>;
+      bucketName?: never;
+      r2?: never;
+    }
+);
 export type ConversationProductImagePreparationDependencies = {
   fetcher?: SafeFetcher;
   transformer?: {
@@ -171,26 +176,29 @@ export async function prepareConversationProductImage(
   const source = ConversationProductImageSourceSchema.safeParse(input.source);
   if (!source.success) return omitted("UNSAFE_IMAGE_SOURCE");
   const origin = publicOrigin(input.publicOrigin);
+  const previewStorage = input.previewStorage;
   if (
     !origin ||
-    typeof input.bucketName !== "string" ||
-    !isValidMediaBucket(input.bucketName) ||
-    typeof input.r2?.accessKeyId !== "string" ||
-    !input.r2.accessKeyId ||
-    typeof input.r2.secretAccessKey !== "string" ||
-    !input.r2.secretAccessKey
+    (!previewStorage &&
+      (!isValidMediaBucket(input.bucketName) ||
+        typeof input.r2.accessKeyId !== "string" ||
+        !input.r2.accessKeyId ||
+        typeof input.r2.secretAccessKey !== "string" ||
+        !input.r2.secretAccessKey))
   )
     return omitted("CONFIGURATION_UNAVAILABLE");
   try {
-    const endpoint = new URL(input.r2.endpoint);
-    if (
-      endpoint.protocol !== "https:" ||
-      endpoint.username ||
-      endpoint.password ||
-      endpoint.search ||
-      endpoint.hash
-    )
-      return omitted("CONFIGURATION_UNAVAILABLE");
+    if (!previewStorage) {
+      const endpoint = new URL(input.r2.endpoint);
+      if (
+        endpoint.protocol !== "https:" ||
+        endpoint.username ||
+        endpoint.password ||
+        endpoint.search ||
+        endpoint.hash
+      )
+        return omitted("CONFIGURATION_UNAVAILABLE");
+    }
   } catch {
     return omitted("CONFIGURATION_UNAVAILABLE");
   }
@@ -229,12 +237,21 @@ export async function prepareConversationProductImage(
       source.data,
       image.contentSha256,
     );
+    stage = "R2";
+    const url = previewStorage
+      ? await bounded(
+          () => previewStorage(image.bytes, controller.signal),
+          controller.signal,
+        )
+      : `${origin}/${objectKey}`;
+    checkDeadline();
+    if (new URL(url).origin !== origin) return omitted("UNSAFE_IMAGE_SOURCE");
     const prepared = ConversationPreparedProductImageSchema.parse({
       schemaVersion: 1,
       shopId: source.data.shopId,
       productId: source.data.productId,
       variantId: source.data.variantId,
-      publicUrl: `${origin}/${objectKey}`,
+      publicUrl: url,
       objectKey,
       contentSha256: image.contentSha256,
       contentType: image.contentType,
@@ -242,7 +259,10 @@ export async function prepareConversationProductImage(
       width: image.width,
       height: image.height,
     });
-    stage = "R2";
+    if (previewStorage) {
+      stage = "READY";
+      return { kind: "READY", image: prepared, stage, durationMs: duration() };
+    }
     if (controller.signal.aborted) throw new MediaDeadline();
     transport = (deps.transportFactory ?? createBrandR2S3Transport)(input.r2);
     checkDeadline();

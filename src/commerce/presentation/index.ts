@@ -23,6 +23,7 @@ export * from "./brand-image.js";
 export * from "./recovery-multipart.js";
 
 export * from "./common-recovery-layout.js";
+export * from "./recovery-reply.js";
 
 export * from "./composite-profile.js";
 export * from "./composite-image-v2.js";
