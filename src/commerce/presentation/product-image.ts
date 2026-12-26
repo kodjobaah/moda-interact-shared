@@ -98,7 +98,7 @@ export const ConversationDeliveryPlanSchema = z
     z.strictObject({
       schemaVersion: z.literal(1),
       kind: z.literal("IMAGE"),
-      body: Body,
+      body: z.string().max(4096),
       image: ConversationPreparedProductImageSchema,
     }),
   ])

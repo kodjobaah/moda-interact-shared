@@ -92,28 +92,47 @@ test("ordered short-answer layout separates logo and product with exact footer o
   assert.equal(plan.parts[1]!.plan.kind, "IMAGE");
   assert.ok(plan.parts.every((part) => part.plan.body.endsWith(footer)));
 });
-test("places a single photo row above the complete answer within the configured part limit", () => {
+test("places the checkout footer only after the answer for every ordered part limit", () => {
   const boundaries = {
     header: "Example shop\n",
     body: "Verified answer",
     footer,
   };
   const row = product().plan;
+  const orderedHeader = {
+    ...header,
+    plan: { ...header.plan, body: boundaries.header },
+  };
+  const buildOrdered = (parts: RecoveryMultipartDeliveryPart[]) =>
+    buildRecoveryMultipartDeliveryPlan({
+      parts,
+      checkoutUrl,
+      checkoutFooter: "FINAL_PART",
+    });
   const parts = recoveryReplyBodyParts(boundaries, row, 3);
   assert.deepEqual(
-    build([header, ...parts]).parts.map(({ role }) => role),
-    ["HEADER", "PRODUCT", "ANSWER"],
+    buildOrdered([orderedHeader, ...parts]).parts.map(({ role, plan }) => [
+      role,
+      plan.body,
+    ]),
+    [
+      ["HEADER", boundaries.header],
+      ["PRODUCT", ""],
+      ["ANSWER", `Verified answer${footer}`],
+    ],
   );
-  assert.equal(parts.at(-1)!.plan.body, `Verified answer${footer}`);
   assert.deepEqual(
-    build([header, ...recoveryReplyBodyParts(boundaries, row, 2)]).parts.map(
-      ({ role }) => role,
-    ),
-    ["HEADER", "ANSWER"],
+    buildOrdered([orderedHeader, ...recoveryReplyBodyParts(boundaries, row, 2)])
+      .parts.map(({ role, plan }) => [role, plan.body]),
+    [
+      ["HEADER", boundaries.header],
+      ["ANSWER", `Verified answer${footer}`],
+    ],
   );
-  assert.deepEqual(build(recoveryReplyBodyParts(boundaries, row, 1)).parts, [
+  assert.deepEqual(buildOrdered(recoveryReplyBodyParts(boundaries, row, 1)).parts, [
     answer(boundaries.header + boundaries.body + footer),
   ]);
+  assert.throws(() => buildOrdered([orderedHeader, parts[0]!, answer(boundaries.body)]));
 });
 test("long authored answer is preserved byte for byte in a third TEXT part rather than truncated", () => {
   const authored = `Human text with its own divider ────────── and URL https://other.example/leave-this\n${"Long answer. ".repeat(100)}`;

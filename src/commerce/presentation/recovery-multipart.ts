@@ -39,7 +39,11 @@ export const RecoveryMultipartDeliveryPartSchema = z
     z.strictObject({ role: z.literal("ANSWER"), plan: AnswerPlanSchema }),
   ])
   .superRefine(({ plan }, context) => {
-    if (!plan.body.trim() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(plan.body))
+    const captionlessProduct = plan.kind === "IMAGE" && plan.body === "";
+    if (
+      (!captionlessProduct && !plan.body.trim()) ||
+      /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(plan.body)
+    )
       context.addIssue({
         code: "custom",
         path: ["plan", "body"],

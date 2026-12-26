@@ -310,7 +310,7 @@ export function recoveryReplyBodyParts(
       ? [
           {
             role: "PRODUCT" as const,
-            plan: { ...productRow, body: boundaries.footer },
+            plan: { ...productRow, body: "" },
           },
         ]
       : []),
