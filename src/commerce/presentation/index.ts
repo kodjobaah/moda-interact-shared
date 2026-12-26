@@ -28,3 +28,5 @@ export * from "./recovery-reply.js";
 export * from "./composite-profile.js";
 export * from "./composite-image-v2.js";
 export * from "./composite-recovery-v2.js";
+export * from "./recovery-basket-summary.js";
+export * from "./recovery-reply-fallback.js";
