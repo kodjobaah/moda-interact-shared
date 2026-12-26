@@ -215,10 +215,20 @@ export const DEFAULT_COMMERCE_RUNNER_LIMITS = Object.freeze({
 });
 
 export const RECOVERY_REPLY_EXECUTION_KEY = "commerce.recoveryReply";
+export const MIN_RECOVERY_REPLY_DELIVERY_PARTS = 1;
+export const MAX_RECOVERY_REPLY_DELIVERY_PARTS = 3;
+export const DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS =
+  MAX_RECOVERY_REPLY_DELIVERY_PARTS;
 
 export const RecoveryReplyExecutionLimitsSchema = z.strictObject({
   modelSteps: z.number().int().min(1).max(64),
   remoteCalls: z.number().int().min(1).max(64),
+  maxDeliveryParts: z
+    .number()
+    .int()
+    .min(MIN_RECOVERY_REPLY_DELIVERY_PARTS)
+    .max(MAX_RECOVERY_REPLY_DELIVERY_PARTS)
+    .optional(),
 });
 export type RecoveryReplyExecutionLimits = z.infer<
   typeof RecoveryReplyExecutionLimitsSchema

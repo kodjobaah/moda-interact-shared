@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { setImmediate as immediate } from "node:timers/promises";
+import sharp from "sharp";
 import {
   createSafeImageFetcher,
   createShopBrandPublicMediaProbe,
@@ -305,6 +306,74 @@ async function harness() {
   };
   return { image, t, deps, counts: () => ({ fetched, transformed, probed }) };
 }
+test("stores the available product photos side by side as one responsive image", async () => {
+  const makePhoto = (background: string, width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background } })
+      .png()
+      .toBuffer();
+  const [red, blue] = await Promise.all([
+    makePhoto("#ff0000", 60, 32),
+    makePhoto("#0000ff", 32, 60),
+  ]);
+  const photoSource = (productId: string) => ({
+    ...source,
+    productId,
+    sourceUrl: `https://merchant.example/${productId}.png`,
+  });
+  let frame: Buffer | undefined;
+  const result = await prepareConversationProductImage(
+    {
+      source: photoSource("missing"),
+      additionalSources: [photoSource("red"), photoSource("blue")],
+      publicOrigin: "https://preview.example",
+      previewStorage: async (bytes) => {
+        frame = bytes;
+        return "https://preview.example/reply.jpg";
+      },
+    },
+    {
+      fetcher: {
+        fetch: async (url) => {
+          if (url.endsWith("missing.png")) throw new Error("unavailable");
+          return {
+            bytes: url.endsWith("red.png") ? red : blue,
+            declaredContentType: "image/png",
+          };
+        },
+      },
+    },
+  );
+  assert.equal(result.kind, "READY");
+  if (result.kind !== "READY" || !frame)
+    throw new Error("Missing prepared row");
+  assert.equal(result.image.productId, "red");
+  assert.deepEqual(
+    result.image.productPairs?.map(({ productId }) => productId),
+    ["red", "blue"],
+  );
+  assert.deepEqual([result.image.width, result.image.height], [1125, 600]);
+  for (const [left, channel] of [
+    [280, 0],
+    [840, 2],
+  ] as const) {
+    const pixel: Buffer = await sharp(frame)
+      .extract({ left, top: 300, width: 1, height: 1 })
+      .raw()
+      .toBuffer();
+    assert.ok(pixel[channel]! > 220 && pixel[1]! < 40);
+  }
+  const narrow = await sharp(frame).resize({ width: 320 }).toBuffer();
+  for (const [left, channel] of [
+    [80, 0],
+    [240, 2],
+  ] as const) {
+    const pixel: Buffer = await sharp(narrow)
+      .extract({ left, top: 85, width: 1, height: 1 })
+      .raw()
+      .toBuffer();
+    assert.ok(pixel[channel]! > 220 && pixel[1]! < 40);
+  }
+});
 test("one coordinator attempt returns only public verified image metadata and closes its transport", async () => {
   const h = await harness();
   const result = await prepareConversationProductImage(input, h.deps);

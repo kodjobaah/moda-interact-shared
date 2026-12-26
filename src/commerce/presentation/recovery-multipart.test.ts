@@ -8,7 +8,6 @@ import {
   buildRecoveryMultipartDeliveryPlan,
   parseRecoveryMultipartDeliveryPlan,
   digestRecoveryMultipartDeliveryPlan,
-  prepareRecoveryReplyPhotos,
   recoveryReplyBodyParts,
   ConversationDeliveryPlanSchema,
   ConversationMediaDeliveryPlanSchema,
@@ -86,48 +85,35 @@ const build = (parts: RecoveryMultipartDeliveryPart[]) =>
   buildRecoveryMultipartDeliveryPlan({ parts, checkoutUrl });
 
 test("ordered short-answer layout separates logo and product with exact footer on both physical parts", () => {
-  assert.equal(MAX_RECOVERY_DELIVERY_PARTS, 5);
+  assert.equal(MAX_RECOVERY_DELIVERY_PARTS, 3);
   const plan = build([header, product()]);
   assert.deepEqual(plan, raw([header, product()]));
   assert.equal(plan.parts[0]!.plan.kind, "BRAND_IMAGE");
   assert.equal(plan.parts[1]!.plan.kind, "IMAGE");
   assert.ok(plan.parts.every((part) => part.plan.body.endsWith(footer)));
 });
-test("places all available verified photos above the complete answer", async () => {
-  const photos = await prepareRecoveryReplyPhotos({
-    shopId: "shop-1",
-    pairs: ["30", "31", "32"].map((productId) => ({
-      productId,
-      variantId: null,
-    })),
-    prepare: async ({ productId }) => {
-      if (productId === "30") throw new Error("image unavailable");
-      return { ...product().plan, image: { ...productImage, productId } };
-    },
-  });
-  const parts = recoveryReplyBodyParts(
-    { header: "Example shop", body: "Verified answer", footer },
-    photos,
-  );
+test("places a single photo row above the complete answer within the configured part limit", () => {
+  const boundaries = {
+    header: "Example shop\n",
+    body: "Verified answer",
+    footer,
+  };
+  const row = product().plan;
+  const parts = recoveryReplyBodyParts(boundaries, row, 3);
   assert.deepEqual(
     build([header, ...parts]).parts.map(({ role }) => role),
-    ["HEADER", "PRODUCT", "PRODUCT", "ANSWER"],
-  );
-  assert.deepEqual(
-    photos.map(({ image }) => image.productId),
-    ["31", "32"],
+    ["HEADER", "PRODUCT", "ANSWER"],
   );
   assert.equal(parts.at(-1)!.plan.body, `Verified answer${footer}`);
-  const duplicate = photos[0]!;
-  assert.throws(() =>
-    build([
-      header,
-      ...recoveryReplyBodyParts(
-        { header: "Example shop", body: "Verified answer", footer },
-        [duplicate, duplicate],
-      ),
-    ]),
+  assert.deepEqual(
+    build([header, ...recoveryReplyBodyParts(boundaries, row, 2)]).parts.map(
+      ({ role }) => role,
+    ),
+    ["HEADER", "ANSWER"],
   );
+  assert.deepEqual(build(recoveryReplyBodyParts(boundaries, row, 1)).parts, [
+    answer(boundaries.header + boundaries.body + footer),
+  ]);
 });
 test("long authored answer is preserved byte for byte in a third TEXT part rather than truncated", () => {
   const authored = `Human text with its own divider ────────── and URL https://other.example/leave-this\n${"Long answer. ".repeat(100)}`;

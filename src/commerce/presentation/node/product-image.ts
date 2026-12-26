@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
+import sharp from "sharp";
 import {
   ConversationPreparedProductImageSchema,
   ConversationProductImageSourceSchema,
@@ -24,6 +25,8 @@ import {
 } from "./r2-writer.js";
 import { createShopBrandPublicMediaProbe } from "./public-probe.js";
 import { isPublicIpAddress } from "./network-policy.js";
+import { verifyEncodedBrandImage } from "./metadata-verifier.js";
+import { MAX_RECOVERY_PRODUCT_PHOTOS } from "../recovery-multipart.js";
 
 export type ConversationProductImageOmission =
   | "CONFIGURATION_UNAVAILABLE"
@@ -50,6 +53,7 @@ export type ConversationProductImagePreparation =
     };
 export type ConversationProductImagePreparationInput = {
   source: ConversationProductImageSource;
+  additionalSources?: readonly ConversationProductImageSource[];
   publicOrigin: string;
   signal?: AbortSignal;
   /** Original turn deadline in epoch milliseconds. A caller may instead supply an already bounded child signal. */
@@ -111,6 +115,48 @@ function publicOrigin(value: string): string | null {
   }
 }
 class MediaDeadline extends Error {}
+
+async function renderProductPhotoRow(
+  photos: readonly VerifiedBrandImage[],
+  signal: AbortSignal,
+) {
+  const width = 1125;
+  const height = 600;
+  const gap = 12;
+  const columnWidth = Math.floor(
+    (width - gap * (photos.length + 1)) / photos.length,
+  );
+  const overlays = await Promise.all(
+    photos.map(async (photo, index) => ({
+      input: await sharp(photo.bytes)
+        .resize(columnWidth, height, {
+          fit: "contain",
+          background: "#ffffff",
+        })
+        .toBuffer(),
+      top: 0,
+      left: gap + index * (columnWidth + gap),
+    })),
+  );
+  if (signal.aborted) throw new MediaDeadline();
+  const canvas = sharp({
+    create: { width, height, channels: 3, background: "#ffffff" },
+  });
+  const abort = () => {
+    canvas.destroy();
+  };
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    const bytes = await canvas
+      .composite(overlays)
+      .jpeg({ quality: 82, mozjpeg: true })
+      .toBuffer();
+    return verifyEncodedBrandImage(bytes, "image/jpeg");
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+}
+
 function bounded<T>(
   operation: () => Promise<T>,
   signal: AbortSignal,
@@ -175,6 +221,23 @@ export async function prepareConversationProductImage(
     return omitted("MEDIA_DEADLINE");
   const source = ConversationProductImageSourceSchema.safeParse(input.source);
   if (!source.success) return omitted("UNSAFE_IMAGE_SOURCE");
+  const sources = [source.data];
+  for (const candidate of input.additionalSources ?? []) {
+    const parsed = ConversationProductImageSourceSchema.safeParse(candidate);
+    if (
+      !parsed.success ||
+      parsed.data.shopId !== source.data.shopId ||
+      parsed.data.platform !== source.data.platform ||
+      sources.length >= MAX_RECOVERY_PRODUCT_PHOTOS ||
+      sources.some(
+        ({ productId, variantId }) =>
+          productId === parsed.data.productId &&
+          variantId === parsed.data.variantId,
+      )
+    )
+      return omitted("UNSAFE_IMAGE_SOURCE");
+    sources.push(parsed.data);
+  }
   const origin = publicOrigin(input.publicOrigin);
   const previewStorage = input.previewStorage;
   if (
@@ -215,26 +278,65 @@ export async function prepareConversationProductImage(
   try {
     checkDeadline();
     stage = "SOURCE";
-    const fetched = await bounded(
-      () =>
-        (
-          deps.fetcher ?? createSafeImageFetcher({ timeoutMs: maxBudgetMs })
-        ).fetch(source.data.sourceUrl, controller.signal),
-      controller.signal,
-    );
+    const fetcher =
+      deps.fetcher ?? createSafeImageFetcher({ timeoutMs: maxBudgetMs });
+    const transformer =
+      deps.transformer ?? createOutreachProductImageTransformer();
+    let readySources = sources;
+    let image: VerifiedBrandImage;
+    if (sources.length === 1) {
+      const fetched = await bounded(
+        () => fetcher.fetch(source.data.sourceUrl, controller.signal),
+        controller.signal,
+      );
+      checkDeadline();
+      stage = "TRANSFORM";
+      image = await bounded(
+        () => transformer.transform(fetched.bytes, controller.signal),
+        controller.signal,
+      );
+    } else {
+      // Leave time to compose, write and verify the row after independent image reads.
+      const imageSignal = AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(Math.max(1, Math.floor(budget * 0.65))),
+      ]);
+      const results = await Promise.allSettled(
+        sources.map(async (source) => {
+          const result = await bounded(
+            () => fetcher.fetch(source.sourceUrl, imageSignal),
+            imageSignal,
+          );
+          const image = await bounded(
+            () => transformer.transform(result.bytes, imageSignal),
+            imageSignal,
+          );
+          return { source, image };
+        }),
+      );
+      checkDeadline();
+      const ready = results.flatMap((result) =>
+        result.status === "fulfilled" ? [result.value] : [],
+      );
+      if (!ready.length) return omitted("SOURCE_UNAVAILABLE");
+      readySources = ready.map(({ source }) => source);
+      stage = "TRANSFORM";
+      image =
+        ready.length === 1
+          ? ready[0]!.image
+          : await bounded(
+              () =>
+                renderProductPhotoRow(
+                  ready.map(({ image }) => image),
+                  controller.signal,
+                ),
+              controller.signal,
+            );
+    }
     checkDeadline();
-    stage = "TRANSFORM";
-    const image = await bounded(
-      () =>
-        (deps.transformer ?? createOutreachProductImageTransformer()).transform(
-          fetched.bytes,
-          controller.signal,
-        ),
-      controller.signal,
-    );
-    checkDeadline();
+    const primary = readySources[0]!;
     const objectKey = conversationProductObjectKey(
-      source.data,
+      primary,
       image.contentSha256,
     );
     stage = "R2";
@@ -248,9 +350,17 @@ export async function prepareConversationProductImage(
     if (new URL(url).origin !== origin) return omitted("UNSAFE_IMAGE_SOURCE");
     const prepared = ConversationPreparedProductImageSchema.parse({
       schemaVersion: 1,
-      shopId: source.data.shopId,
-      productId: source.data.productId,
-      variantId: source.data.variantId,
+      shopId: primary.shopId,
+      productId: primary.productId,
+      variantId: primary.variantId,
+      ...(readySources.length > 1
+        ? {
+            productPairs: readySources.map(({ productId, variantId }) => ({
+              productId,
+              variantId,
+            })),
+          }
+        : {}),
       publicUrl: url,
       objectKey,
       contentSha256: image.contentSha256,

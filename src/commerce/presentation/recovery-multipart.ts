@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { ConversationMediaDeliveryPlanSchema } from "./brand-image.js";
 import { stableJson, type PresentationDigest } from "./wrapper-projection.js";
+import { MAX_RECOVERY_REPLY_DELIVERY_PARTS } from "../selection.js";
 
 /** Bounded transport fanout for one logical recovery reply, not extra billing units. */
 export const MAX_RECOVERY_PRODUCT_PHOTOS = 3 as const;
-export const MAX_RECOVERY_DELIVERY_PARTS = 5 as const;
+export const MAX_RECOVERY_DELIVERY_PARTS = MAX_RECOVERY_REPLY_DELIVERY_PARTS;
 const HeaderPlanSchema = ConversationMediaDeliveryPlanSchema.transform(
   (plan, context) => {
     if (
@@ -54,8 +55,6 @@ const allowedOrders = new Set([
   "HEADER,ANSWER",
   "HEADER,PRODUCT",
   "HEADER,PRODUCT,ANSWER",
-  "HEADER,PRODUCT,PRODUCT,ANSWER",
-  "HEADER,PRODUCT,PRODUCT,PRODUCT,ANSWER",
 ]);
 /** Additive manifest only. The host retains logical text and original authorization receipts. */
 export const RecoveryMultipartDeliveryPlanSchema = z
@@ -77,27 +76,16 @@ export const RecoveryMultipartDeliveryPlanSchema = z
     const brand = value.parts.find(
       (part) => part.plan.kind === "BRAND_IMAGE",
     )?.plan;
-    const products = value.parts.flatMap(({ plan }) =>
-      plan.kind === "IMAGE" ? [plan.image] : [],
-    );
-    const shopId =
-      brand?.kind === "BRAND_IMAGE"
-        ? brand.image.origin.shopId
-        : products[0]?.shopId;
-    if (products.some((image) => image.shopId !== shopId))
+    const product = value.parts.find(({ plan }) => plan.kind === "IMAGE")?.plan;
+    if (
+      brand?.kind === "BRAND_IMAGE" &&
+      product?.kind === "IMAGE" &&
+      product.image.shopId !== brand.image.origin.shopId
+    )
       context.addIssue({
         code: "custom",
         path: ["parts"],
         message: "RECOVERY_PART_SHOP_MISMATCH",
-      });
-    const pairs = products.map(({ productId, variantId }) =>
-      JSON.stringify([productId, variantId]),
-    );
-    if (new Set(pairs).size !== pairs.length)
-      context.addIssue({
-        code: "custom",
-        path: ["parts"],
-        message: "RECOVERY_PART_DUPLICATE_PRODUCT",
       });
   });
 export type RecoveryMultipartDeliveryPlan = z.infer<

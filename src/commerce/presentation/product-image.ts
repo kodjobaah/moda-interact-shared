@@ -55,28 +55,35 @@ export const ConversationProductImageSourceSchema = z.strictObject({
 export type ConversationProductImageSource = z.infer<
   typeof ConversationProductImageSourceSchema
 >;
-export const ConversationPreparedProductImageSchema = z.strictObject({
-  schemaVersion: z.literal(1),
-  shopId: BoundId,
-  productId: CommerceProductSchema.shape.productId,
-  variantId: CommerceProductSchema.shape.variantId,
-  publicUrl: HttpsUrl,
-  objectKey: z
-    .string()
-    .max(300)
-    .regex(
-      /^conversation-products\/v1\/[a-f0-9]{64}\/[a-f0-9]{64}\/[a-f0-9]{64}\.jpg$/,
-    ),
-  contentSha256: Sha256,
-  contentType: z.literal("image/jpeg"),
-  byteLength: z
-    .number()
-    .int()
-    .min(1)
-    .max(5 * 1024 * 1024 - 1),
-  width: z.literal(1125),
-  height: z.literal(600),
-});
+export const ConversationPreparedProductImageSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    shopId: BoundId,
+    productId: CommerceProductSchema.shape.productId,
+    variantId: CommerceProductSchema.shape.variantId,
+    /** All tiles in a product row, in display order. Older images have one identity. */
+    productPairs: Pairs.refine((pairs) => pairs.length >= 2).optional(),
+    publicUrl: HttpsUrl,
+    objectKey: z
+      .string()
+      .max(300)
+      .regex(
+        /^conversation-products\/v1\/[a-f0-9]{64}\/[a-f0-9]{64}\/[a-f0-9]{64}\.jpg$/,
+      ),
+    contentSha256: Sha256,
+    contentType: z.literal("image/jpeg"),
+    byteLength: z
+      .number()
+      .int()
+      .min(1)
+      .max(5 * 1024 * 1024 - 1),
+    width: z.literal(1125),
+    height: z.literal(600),
+  })
+  .refine(
+    (image) =>
+      !image.productPairs || key(image) === key(image.productPairs[0]!),
+  );
 export type ConversationPreparedProductImage = z.infer<
   typeof ConversationPreparedProductImageSchema
 >;
@@ -160,6 +167,19 @@ export function chooseConversationProductImageSource(input: {
     sourceUrl: image.data,
   });
 }
+
+export function chooseConversationProductRowSources(
+  input: Parameters<typeof chooseConversationProductImageSource>[0],
+): ConversationProductImageSource[] {
+  const pairs = Pairs.parse(input.displayedPairs);
+  return pairs.flatMap((pair) => {
+    const source = chooseConversationProductImageSource({
+      ...input,
+      displayedPairs: [pair],
+    });
+    return source.kind === "SOURCE" ? [source] : [];
+  });
+}
 export type ConversationMediaOmission =
   | "BINDING_DISABLED"
   | "NO_PRESENTED_PRODUCT"
@@ -172,6 +192,7 @@ export function buildConversationDeliveryPlan(input: {
   image?: ConversationPreparedProductImage | null;
   shopId: string;
   displayedPairs: readonly ConversationProductPair[];
+  productRow?: boolean;
 }): {
   plan: ConversationDeliveryPlan;
   mediaOmission: ConversationMediaOmission | null;
@@ -203,7 +224,12 @@ export function buildConversationDeliveryPlan(input: {
   if (
     !image.success ||
     image.data.shopId !== input.shopId ||
-    key(image.data) !== key(pairs.data[0]!)
+    (input.productRow
+      ? !(image.data.productPairs ?? [image.data]).every((pair) =>
+          pairs.data.some((selected) => key(selected) === key(pair)),
+        )
+      : image.data.productPairs !== undefined ||
+        key(image.data) !== key(pairs.data[0]!))
   )
     return text("IMAGE_IDENTITY_MISMATCH");
   return {

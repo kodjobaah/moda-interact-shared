@@ -13,11 +13,10 @@ import {
   type ConversationMediaDeliveryPlan,
   type ConversationPreparedBrandImage,
 } from "./brand-image.js";
-import type { ConversationProductPair } from "./product-image.js";
+import { DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS } from "../selection.js";
 import {
   buildRecoveryMultipartDeliveryPlan,
   type RecoveryMultipartDeliveryPart,
-  MAX_RECOVERY_PRODUCT_PHOTOS,
 } from "./recovery-multipart.js";
 import type {
   PreparedWrapper,
@@ -302,60 +301,28 @@ export function recoveryReplyProductCaption(
 /** The shopper sees the brand, then the available photos, then the complete answer. */
 export function recoveryReplyBodyParts(
   boundaries: RecoveryReplyBoundaries,
-  products: readonly ConversationMediaDeliveryPlan[],
+  productRow?: ConversationMediaDeliveryPlan,
+  maxDeliveryParts = DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
 ): RecoveryMultipartDeliveryPart[] {
+  const answer = boundaries.body + boundaries.footer;
   return [
-    ...products.flatMap((plan) =>
-      plan.kind === "IMAGE"
-        ? [
-            {
-              role: "PRODUCT" as const,
-              plan: { ...plan, body: boundaries.footer },
-            },
-          ]
-        : [],
-    ),
+    ...(maxDeliveryParts >= 3 && productRow?.kind === "IMAGE"
+      ? [
+          {
+            role: "PRODUCT" as const,
+            plan: { ...productRow, body: boundaries.footer },
+          },
+        ]
+      : []),
     {
       role: "ANSWER",
       plan: {
         schemaVersion: 1,
         kind: "TEXT",
-        body: boundaries.body + boundaries.footer,
+        body: maxDeliveryParts === 1 ? boundaries.header + answer : answer,
       },
     },
   ];
-}
-
-/** Prepare each selected product independently so a missing image never hides other photos. */
-export async function prepareRecoveryReplyPhotos(input: {
-  pairs: readonly ConversationProductPair[];
-  shopId: string;
-  prepare: (
-    pair: ConversationProductPair,
-    index: number,
-  ) => Promise<ConversationMediaDeliveryPlan>;
-}): Promise<Extract<ConversationMediaDeliveryPlan, { kind: "IMAGE" }>[]> {
-  const seen = new Set<string>();
-  const pairs = input.pairs
-    .filter((pair) => {
-      const key = JSON.stringify([pair.productId, pair.variantId]);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .slice(0, MAX_RECOVERY_PRODUCT_PHOTOS);
-  const prepared = await Promise.allSettled(pairs.map(input.prepare));
-  return prepared.flatMap((result, index) => {
-    if (result.status !== "fulfilled" || result.value.kind !== "IMAGE")
-      return [];
-    const image = result.value.image;
-    const pair = pairs[index]!;
-    return image.shopId === input.shopId &&
-      image.productId === pair.productId &&
-      image.variantId === pair.variantId
-      ? [result.value]
-      : [];
-  });
 }
 
 export function buildPublishedRecoveryReplyParts(input: {
