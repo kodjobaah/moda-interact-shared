@@ -1,7 +1,10 @@
 import { z } from "zod";
 import {
   RecoveryMultipartDeliveryPlanSchema,
+  RecoveryMultipartDeliveryPartSchema,
+  MAX_RECOVERY_DELIVERY_PARTS,
   parseRecoveryMultipartDeliveryPlan,
+  type RecoveryMultipartDeliveryPart,
 } from "./recovery-multipart.js";
 import {
   RecoveryCompositeImagePlanV2Schema,
@@ -12,16 +15,41 @@ import {
 import { stableJson, type PresentationDigest } from "./wrapper-projection.js";
 export const RecoveryCompositeMultipartDeliveryPlanV2Schema = z.union([
   RecoveryMultipartDeliveryPlanSchema,
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    kind: z.literal("RECOVERY_MULTIPART"),
-    parts: z.tuple([
-      z.strictObject({
-        role: z.literal("HEADER"),
-        plan: RecoveryCompositeImagePlanV2Schema,
-      }),
-    ]),
-  }),
+  z
+    .strictObject({
+      schemaVersion: z.literal(1),
+      kind: z.literal("RECOVERY_MULTIPART"),
+      parts: z
+        .tuple([
+          z.strictObject({
+            role: z.literal("HEADER"),
+            plan: RecoveryCompositeImagePlanV2Schema,
+          }),
+        ])
+        .rest(RecoveryMultipartDeliveryPartSchema),
+    })
+    .superRefine(({ parts }, context) => {
+      if (parts.length === 1) return;
+      const [header, ...body] = parts;
+      const products = body.slice(0, -1);
+      const shopId = header.plan.image.provenance.shopId;
+      const keys = products.flatMap(({ role, plan }) =>
+        role === "PRODUCT" && plan.image.shopId === shopId
+          ? [JSON.stringify([plan.image.productId, plan.image.variantId])]
+          : [],
+      );
+      if (
+        parts.length > MAX_RECOVERY_DELIVERY_PARTS ||
+        body.at(-1)?.role !== "ANSWER" ||
+        products.length !== keys.length ||
+        new Set(keys).size !== keys.length
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["parts"],
+          message: "RECOVERY_PART_ORDER_INVALID",
+        });
+    }),
 ]);
 export type RecoveryCompositeMultipartDeliveryPlanV2 = z.infer<
   typeof RecoveryCompositeMultipartDeliveryPlanV2Schema
@@ -44,6 +72,13 @@ export function parseRecoveryCompositeMultipartDeliveryPlanV2(
         code: "COMPOSITE_BINDING_INVALID",
       });
     parseRecoveryCompositeImagePlanV2(only.plan, trusted.compositeV2, sha256);
+    const last = carrier.parts.at(-1)!;
+    if (
+      carrier.parts.length > 1 &&
+      last.plan.body !== trusted.checkoutUrl &&
+      !last.plan.body.endsWith(`\n${trusted.checkoutUrl}`)
+    )
+      throw new Error("RECOVERY_CHECKOUT_FOOTER_INVALID");
     return carrier;
   }
   return parseRecoveryMultipartDeliveryPlan(
@@ -56,6 +91,7 @@ export function buildRecoveryCompositeMultipartDeliveryPlanV2(
   input: {
     plan: RecoveryCompositeImagePlanV2;
     trusted: RecoveryCompositeTrustedContextV2;
+    bodyParts?: readonly RecoveryMultipartDeliveryPart[];
   },
   sha256: PresentationDigest,
 ): RecoveryCompositeMultipartDeliveryPlanV2 {
@@ -63,7 +99,7 @@ export function buildRecoveryCompositeMultipartDeliveryPlanV2(
     {
       schemaVersion: 1,
       kind: "RECOVERY_MULTIPART",
-      parts: [{ role: "HEADER", plan: input.plan }],
+      parts: [{ role: "HEADER", plan: input.plan }, ...(input.bodyParts ?? [])],
     },
     { checkoutUrl: input.trusted.checkoutUrl, compositeV2: input.trusted },
     sha256,

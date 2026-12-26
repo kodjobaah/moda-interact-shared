@@ -19,6 +19,10 @@ import {
 import { renderCompositeRaster } from "./composite-raster.js";
 import { RecoveryCompositeRenderError } from "./composite-render-errors.js";
 import type { VerifiedBrandImage } from "./contracts.js";
+import type { ConversationPreparedBrandImage } from "../brand-image.js";
+import type { CommonRecoveryLayoutReference } from "../common-recovery-layout.js";
+import { createSafeImageFetcher } from "./safe-fetch.js";
+import { readCompositeBrandSourceV2 } from "./composite-source-v2.js";
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 export const RECOVERY_COMPOSITE_FONT_RESOURCE_SHA256_V2 = hash(
   stableJson(COMPOSITE_FONT_RESOURCE_V2),
@@ -142,4 +146,53 @@ export function createRecoveryCompositeImageRendererV2(options: {
       }
     },
   };
+}
+
+/** Render the same logo-and-name header used by the delivery host without writing an asset. */
+export async function renderRecoveryReplyBrandHeader(input: {
+  reference: CommonRecoveryLayoutReference;
+  logo: ConversationPreparedBrandImage;
+  displayName: string;
+  headerText: string;
+  shopId: string;
+  signal: AbortSignal;
+}) {
+  const { reference, displayName, headerText, shopId, signal } = input;
+  const { compositeProfile: profile, compositeProfileSha256: profileSha256 } =
+    reference.prepared;
+  if (!profile || !profileSha256 || input.logo.origin.shopId !== shopId)
+    return null;
+  const logo = readCompositeBrandSourceV2(input.logo);
+  const renderer = createRecoveryCompositeImageRendererV2({
+    profile,
+    profileSha256,
+  });
+  const source = await createSafeImageFetcher({ maxRedirects: 0 }).fetch(
+    logo.publicUrl,
+    signal,
+  );
+  if (
+    source.declaredContentType !== logo.contentType ||
+    source.bytes.length !== logo.sizeBytes
+  )
+    throw new RecoveryCompositeRenderError("SOURCE_IDENTITY_INVALID");
+  return renderer.render({
+    provenance: {
+      schemaVersion: 2,
+      shopId,
+      logo: { origin: logo.origin, contentSha256: logo.contentSha256 },
+      product: null,
+      headerText,
+      displayName,
+      commonReferenceHash: hash(stableJson(reference)),
+      layoutVersion: "RECOVERY_COMPOSITE_V2",
+      rendererVersion: "RECOVERY_COMPOSITE_V2",
+      profile,
+      profileSha256,
+      fontResourceSha256: renderer.identity.fontResourceSha256,
+      runtimeSha256: renderer.identity.runtimeSha256,
+    },
+    logoBytes: source.bytes,
+    signal,
+  });
 }
