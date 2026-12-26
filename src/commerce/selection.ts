@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { IdSchema } from "./primitives";
 import {
   CommerceAnswerPresentationSelectionSchema,
@@ -207,6 +208,21 @@ export function commerceProductSelectionConflict(
     ? "RECOMMENDATION_FACT_SELECTION_CONFLICT"
     : "DETAIL_OPTION_SELECTION_CONFLICT";
 }
+
+export const DEFAULT_COMMERCE_RUNNER_LIMITS = Object.freeze({
+  modelSteps: 12,
+  remoteCalls: 10,
+});
+
+export const RECOVERY_REPLY_EXECUTION_KEY = "commerce.recoveryReply";
+
+export const RecoveryReplyExecutionLimitsSchema = z.strictObject({
+  modelSteps: z.number().int().min(1).max(64),
+  remoteCalls: z.number().int().min(1).max(64),
+});
+export type RecoveryReplyExecutionLimits = z.infer<
+  typeof RecoveryReplyExecutionLimitsSchema
+>;
 
 /** Reserve up to three product refreshes plus one shipping/offer verification call. */
 export function planCommerceVerificationBudget(

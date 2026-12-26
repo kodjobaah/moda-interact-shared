@@ -24,7 +24,10 @@ import {
   CommerceManifestSchema,
   CommerceTurnIdentitySchema,
 } from "../schemas.js";
-import { manifestMatchesGrant } from "../selection.js";
+import {
+  DEFAULT_COMMERCE_RUNNER_LIMITS,
+  manifestMatchesGrant,
+} from "../selection.js";
 import { composeTrustedInstructions } from "./instructions.js";
 import { RunnerFailure } from "./failure.js";
 import {
@@ -180,8 +183,7 @@ export function prepareCommerceTurn(
     });
 
   const budgets: CommerceTurnBudgets = {
-    modelSteps: 12,
-    remoteCalls: 10,
+    ...DEFAULT_COMMERCE_RUNNER_LIMITS,
     deadlineMs: 90000,
     outputTokens: 800,
     ...input.budgets,
