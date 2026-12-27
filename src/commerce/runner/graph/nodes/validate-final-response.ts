@@ -143,7 +143,6 @@ export function validateFinalResponseNode(
         if (
           !state.terminalProjection &&
           !execution.prepared.finalizeTerminal &&
-          state.pendingStep.calls.length === 1 &&
           Object.keys(final.details).length === 0 &&
           selectionFields.includes("productDetailSelections")
         ) {
