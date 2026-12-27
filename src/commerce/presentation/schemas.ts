@@ -81,6 +81,10 @@ export const CommerceVerifiedPresentationSchema = z
     ]),
     storeUrl: safeUrl.refine((value) => !new URL(value).search),
     products: z.array(product).max(3),
+    recommendationPairs: z.array(z.strictObject({
+      productId: z.string().min(1).max(128),
+      variantId: z.string().min(1).max(128).nullable(),
+    })).max(3).optional(),
     productFacts: z.array(CommerceProductFactSchema).max(3).default([]),
     optionFacts: z.array(CommerceOptionFactSchema).max(3),
     requiresShipping: z.boolean().nullable(),
@@ -88,14 +92,13 @@ export const CommerceVerifiedPresentationSchema = z
     includeNoVerifiedOffer: z.boolean(),
   })
   .superRefine((v, c) => {
-    if (
-      v.disposition === "PRODUCT_DETAILS" &&
-      (!v.productFacts.length || v.optionFacts.length || v.products.length)
-    )
+    if (v.disposition === "PRODUCT_DETAILS" && !v.productFacts.length)
       c.addIssue({
         code: "custom",
         message: "Invalid product details combination",
       });
+    if (v.recommendationPairs && v.recommendationPairs.length !== v.products.length)
+      c.addIssue({ code: "custom", message: "Missing verified recommendation identities" });
     try {
       const origin = new URL(v.storeUrl).origin;
       if (

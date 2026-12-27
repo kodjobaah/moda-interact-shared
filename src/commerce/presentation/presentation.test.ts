@@ -707,6 +707,43 @@ test("PRODUCT_DETAILS uses existing wrapper selection and complete minimal candi
     assert.ok(result.body.startsWith("Welcome\nNative facts"));
     assert.equal(result.wrapper?.definitionId, "definition");
   }
+  const identity = { productId: "facts", variantId: null };
+  const duplicateEnvelope = {
+    ...envelope,
+    details: {
+      productDetailSelections: [identity],
+      productRecommendationVersion: "1",
+      productRecommendations: [{
+        ...identity,
+        scope: "PRODUCT_ONLY",
+        basketLineId: null,
+        quantity: 1,
+        promotionKind: "NONE",
+        offerIds: [],
+      }],
+    },
+  };
+  const agentInput = {
+    envelope: duplicateEnvelope,
+    responseStyle: "AGENT" as const,
+    presentation: {
+      ...projection,
+      disposition: "PRODUCT_DETAILS" as const,
+      productFacts: verified.productFacts,
+    },
+  };
+  assert.equal(composeCommerceWhatsAppPreview(agentInput).kind, "ready");
+  assert.deepEqual(
+    composeCommerceWhatsAppPreview({
+      ...agentInput,
+      presentation: {
+        ...agentInput.presentation,
+        productFacts: [{ ...verified.productFacts[0]!, variantId: "different" }],
+      },
+    }),
+    { kind: "refused", reason: "UNOBSERVED_SELECTION" },
+  );
+
   verified.productFacts[0]!.description = {
     status: "PARTIAL",
     text: "😀".repeat(4096),
@@ -726,3 +763,91 @@ test("PRODUCT_DETAILS uses existing wrapper selection and complete minimal candi
     assert.ok(minimal.body.length <= 4096);
   }
 });
+
+for (const provider of ["WooCommerce", "Shopify"]) {
+  test(`${provider} recovery layouts keep verified facts, options, and offers together by exact identity`, () => {
+    const productId = provider === "Shopify" ? "gid://shopify/Product/28" : "28";
+    const first = { productId, variantId: provider === "Shopify" ? "gid://shopify/ProductVariant/47" : null };
+    const second = { productId, variantId: provider === "Shopify" ? "gid://shopify/ProductVariant/48" : "48" };
+    const options = {
+      ...first,
+      title: "Canvas shoe",
+      options: { status: "AVAILABLE", items: [{ name: "Size", values: ["38", "40"], usedForVariants: true }] },
+      selectedOptions: [],
+    } satisfies CommerceVerifiedPresentation["optionFacts"][number];
+    const facts = {
+      ...options,
+      stock: { status: "KNOWN", quantity: 7, scope: first.variantId ? "VARIANT" : "PRODUCT" },
+      observedAt: "2026-12-27T00:00:00.000Z",
+      available: true,
+      currentPrice: "25.00",
+      currency: "GBP",
+      description: { status: "AVAILABLE", text: "Cotton canvas" },
+      attributes: { status: "NOT_PROVIDED", items: [] },
+    } satisfies NonNullable<CommerceVerifiedPresentation["productFacts"]>[number];
+    const recommend = (pair: typeof first | typeof second) => ({
+      ...pair, scope: "PRODUCT_ONLY", basketLineId: null, quantity: 1,
+      promotionKind: "DISCOUNT", offerIds: ["verified-offer"],
+    });
+    const offer = {
+      title: "Canvas shoe",
+      scope: "PRODUCT_ONLY",
+      quantity: 1,
+      currentPrice: "25.00",
+      currency: "GBP",
+      url: "https://shop.example/shoe",
+      offerTerms: [{ kind: "percent", value: "10", code: "SHOES10" }],
+    } satisfies CommerceVerifiedPresentation["products"][number];
+    const input = {
+      responseStyle: "AGENT",
+      envelope: {
+        ...envelope,
+        details: {
+          productDetailSelections: [first],
+          productOptionSelections: [first],
+          productRecommendationVersion: "1",
+          productRecommendations: [recommend(first)],
+        },
+      },
+      presentation: {
+        ...projection, disposition: "PRODUCT_DETAILS",
+        productFacts: [facts], optionFacts: [options],
+        products: [offer], recommendationPairs: [first],
+      },
+      recoveryLayouts: { singleItemHeading: "BOLD", multipleItemMarkers: "NUMBERED" },
+    } satisfies Parameters<typeof composeCommerceWhatsAppPreview>[0];
+    CommerceVerifiedPresentationSchema.parse(input.presentation);
+    const single = composeCommerceWhatsAppPreview(input);
+    assert.equal(single.kind, "ready", JSON.stringify(single));
+    assert.match(single.body, /^\*Canvas shoe\*/);
+    assert.equal(single.body.match(/Canvas shoe/g)?.length, 1);
+    assert.match(single.body, /stock[^\n]*7/i);
+    assert.match(single.body, /Size: 38, 40/);
+    assert.match(single.body, /Cotton canvas/);
+    assert.match(single.body, /£25/);
+    assert.match(single.body, /10%/);
+    assert.match(single.body, /SHOES10/);
+
+    const multiple = composeCommerceWhatsAppPreview({
+      ...input,
+      envelope: {
+        ...input.envelope,
+        details: { ...input.envelope.details, productRecommendations: [recommend(first), recommend(second)] },
+      },
+      presentation: {
+        ...input.presentation,
+        products: [offer, { ...offer, title: "Canvas shoe — size 42", offerTerms: [] }],
+        recommendationPairs: [first, second],
+      },
+      recoveryLayouts: { singleItemHeading: "PLAIN", multipleItemMarkers: "BULLETS" },
+    });
+    assert.equal(multiple.kind, "ready");
+    assert.match(multiple.body, /^• Canvas shoe$/m);
+    assert.match(multiple.body, /^• Canvas shoe — size 42$/m);
+
+    assert.deepEqual(composeCommerceWhatsAppPreview({
+      ...input,
+      presentation: { ...input.presentation, optionFacts: [{ ...options, ...second }] },
+    }), { kind: "refused", reason: "UNOBSERVED_SELECTION" });
+  });
+}

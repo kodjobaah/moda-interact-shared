@@ -66,6 +66,7 @@ export function verifyCommerceOptionFacts(
 export function renderProductOptionFacts(
   facts: readonly CommerceOptionFact[],
   locale: ModaSupportedLanguageTag,
+  heading = true,
 ): string {
   const unavailable = recommendationMessage(locale, "optionsUnavailable"),
     partial = recommendationMessage(locale, "optionsPartial"),
@@ -74,7 +75,7 @@ export function renderProductOptionFacts(
   return facts
     .map((f) =>
       [
-        f.title,
+        ...(heading ? [f.title] : []),
         ...(f.options.status === "PARTIAL" ? [partial] : []),
         ...(f.options.items.length
           ? f.options.items.map(

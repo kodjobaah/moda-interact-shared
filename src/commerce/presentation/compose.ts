@@ -1,8 +1,12 @@
 import {
   normalizeCommerceProductSelections,
   commerceProductSelectionConflict,
+  DEFAULT_RECOVERY_REPLY_LAYOUTS,
+  type CommerceReplyProductPair,
+  type RecoveryReplyLayouts,
   verifyCommerceAnswerPresentationSelection,
 } from "../selection.js";
+import { renderRecoveryReplyItems } from "./recovery-item-layouts.js";
 import { renderCommerceProductFacts } from "./facts.js";
 import {
   CommerceFinalResponseSchema,
@@ -37,6 +41,7 @@ export type CommerceWhatsAppPreviewInput = {
   /** Follow-up replies preserve grounded agent wording; legacy formatting remains explicit. */
   responseStyle?: "AGENT" | "LEGACY";
   presentation: import("zod").input<typeof CommerceVerifiedPresentationSchema>;
+  recoveryLayouts?: RecoveryReplyLayouts;
   /** Must agree with the host-verified projection. */
   locale?: string;
   brandName?: string | null;
@@ -159,26 +164,38 @@ export function composeCommerceWhatsAppPreview(
         return { kind: "refused", reason: "INVALID_SELECTION" };
       const details = selection.selection.productDetailSelections ?? [],
         options = selection.selection.productOptionSelections ?? [];
-      const pairs = details.length ? details : options;
-      const facts = details.length ? p.productFacts : p.optionFacts;
-      if (
-        pairs.length &&
-        (pairs.length !== facts.length ||
-          pairs.some(
+      const matches = (
+        pairs: readonly CommerceReplyProductPair[],
+        facts: readonly CommerceReplyProductPair[],
+      ) =>
+        !pairs.length ||
+        (pairs.length === facts.length &&
+          pairs.every(
             (pair, index) =>
-              pair.productId !== facts[index]?.productId ||
-              pair.variantId !== facts[index]?.variantId,
-          ))
-      )
+              pair.productId === facts[index]?.productId &&
+              pair.variantId === facts[index]?.variantId,
+          ));
+      if (!matches(details, p.productFacts) || !matches(options, p.optionFacts))
         return { kind: "refused", reason: "UNOBSERVED_SELECTION" };
     }
+    const mixed = [p.productFacts, p.optionFacts, p.products].filter((items) => items.length).length > 1;
+    // Preserve the verified shipping answer, including any required qualifications.
+    const shippingAnswer = input.responseStyle === "AGENT" &&
+      (envelope.details.shippingInformationSelection !== undefined ||
+        envelope.details.responseDisposition === "SHIPPING_INFORMATION_UNVERIFIED");
+    const itemCandidates =
+      envelope.answerKind === "ANSWER" &&
+      !shippingAnswer &&
+      (input.recoveryLayouts || mixed)
+        ? renderRecoveryReplyItems(p, input.recoveryLayouts ?? DEFAULT_RECOVERY_REPLY_LAYOUTS)
+        : null;
     const candidates =
-      input.responseStyle === "AGENT"
+      itemCandidates ?? (input.responseStyle === "AGENT"
         ? buildReplyCandidates({
             fullBody: normalizeCommerceReplyText(envelope.replyText),
             minimalBody: normalizeCommerceReplyText(envelope.replyText),
           })
-        : candidatesFor(envelope, p);
+        : candidatesFor(envelope, p));
     if (candidates[0] && /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(candidates[0]))
       return { kind: "refused", reason: "INVALID_INPUT" };
     if (!candidates.length)

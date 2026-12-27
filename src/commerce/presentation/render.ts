@@ -34,6 +34,9 @@ export function renderRecommendationReply(input: {
   requiresShipping?: boolean | null;
   products?: readonly RenderRecommendationProduct[];
   includeNoVerifiedOffer?: boolean;
+  includeProductHeadings?: boolean;
+  includeProductLinks?: boolean;
+  includeStoreFallback?: boolean;
 }): string {
   const t = (
     key: Parameters<typeof recommendationMessage>[1],
@@ -56,7 +59,8 @@ export function renderRecommendationReply(input: {
     else if (product.scope === "REPLACE_BASKET_LINE")
       lines.push(t("replaceProposal", { quantity: product.quantity }));
     else lines.push(t("proposedQuantity", { quantity: product.quantity }));
-    lines.push(t("productOption", { title: product.title }));
+    if (input.includeProductHeadings !== false)
+      lines.push(t("productOption", { title: product.title }));
     if (product.currentPrice && product.currency) {
       const price = formatObservedMoney(
         product.currentPrice,
@@ -102,15 +106,17 @@ export function renderRecommendationReply(input: {
       if (offer.kind !== "free-shipping")
         lines.push(t("checkoutQualification"));
     }
-    lines.push(
-      product.url === null
-        ? catalogueLimitations[input.locale][0]
-        : t("productLink", { url: product.url }),
-    );
+    if (input.includeProductLinks !== false)
+      lines.push(
+        product.url === null
+          ? catalogueLimitations[input.locale][0]
+          : t("productLink", { url: product.url }),
+      );
   }
   if (input.includeNoVerifiedOffer && (input.products?.length ?? 0) > 0)
     lines.push(t("noVerifiedOffer"));
   if (
+    input.includeStoreFallback !== false &&
     (input.products?.length ?? 0) === 0 &&
     !input.policyUrl &&
     input.requiresShipping == null

@@ -153,7 +153,7 @@ test("localized truthful missing and partial information covers every accepted l
     false,
   );
 });
-test("PRODUCT_DETAILS is additive, rejects invalid mixtures, retains referral and bounded complete candidates", () => {
+test("PRODUCT_DETAILS allows verified options and retains referral and bounded complete candidates", () => {
   const f = fact();
   assert.equal(
     CommerceVerifiedPresentationSchema.safeParse({
@@ -176,7 +176,7 @@ test("PRODUCT_DETAILS is additive, rejects invalid mixtures, retains referral an
         },
       ],
     }).success,
-    false,
+    true,
   );
   const result = composeCommerceWhatsAppPreview({
     envelope,

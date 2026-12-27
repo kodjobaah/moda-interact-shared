@@ -57,6 +57,16 @@ const response = {
           },
         },
       },
+      productDetailSelections: {
+        type: "array",
+        maxItems: 3,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["productId", "variantId"],
+          properties: { productId: id, variantId: nullableId },
+        },
+      },
       responseDisposition: {
         type: "string",
         enum: [
@@ -75,11 +85,11 @@ const response = {
     },
   },
 } as CommerceResponseContract;
-function fixture(details: Record<string, unknown>) {
+function fixture(details: Record<string, unknown>, contract = response) {
   const execution = {
     prepared: {
-      response,
-      finalSchema: finalResponseSchema(response),
+      response: contract,
+      finalSchema: finalResponseSchema(contract),
       budgets: { remoteCalls: 9 },
     },
     input: {
@@ -123,6 +133,59 @@ function fixture(details: Record<string, unknown>) {
   };
   return { execution, state, node: validateFinalResponseNode(execution) };
 }
+
+test("the correction accepts matching facts and recommendations without another model call", async () => {
+  const productDetailSelections = [{ productId: recommendation.productId, variantId: null }];
+  const { node, state } = fixture({
+    productDetailSelections,
+    productRecommendations: [recommendation],
+    productRecommendationVersion: "1",
+    responseDisposition: "STANDARD",
+  });
+
+  const result = await node({ ...state, selectionRepairUsed: true });
+
+  assert.deepEqual(result.finalResult?.details, {
+    productDetailSelections,
+    productRecommendations: [recommendation],
+    productRecommendationVersion: "1",
+    responseDisposition: "STANDARD",
+  });
+  assert.equal(result.finalResult?.replyText, "Synthetic supported reply");
+});
+
+test("redundancy does not hide a selection that violates the pinned contract", async () => {
+  const details = {
+    productDetailSelections: [{ productId: recommendation.productId, variantId: null }],
+    productRecommendations: [recommendation],
+    productRecommendationVersion: "1",
+  };
+  const forbidden = {
+    ...response,
+    detailsSchema: {
+      ...response.detailsSchema,
+      properties: {
+        productDetailSelections: response.detailsSchema.properties!.productDetailSelections!,
+      },
+    },
+  };
+  const required = {
+    ...response,
+    detailsSchema: {
+      ...response.detailsSchema,
+      required: ["productRecommendations"],
+    },
+  };
+
+  const rejected = fixture(details, forbidden);
+  const invalid = await rejected.node(rejected.state);
+  assert.equal(invalid.selectionRepairUsed, true);
+  assert.equal(invalid.finalResult, null);
+
+  const accepted = fixture(details, required);
+  const valid = await accepted.node(accepted.state);
+  assert.deepEqual(valid.finalResult?.details, details);
+});
 for (const [name, details] of [
   [
     "nonempty recommendations missing their version",

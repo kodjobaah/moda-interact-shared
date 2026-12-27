@@ -20,6 +20,9 @@ export const CommerceProductFactSchema = z.strictObject({
   productId: z.string().min(1).max(128),
   variantId: z.string().min(1).max(128).nullable(),
   title: z.string().min(1).max(512),
+  available: z.boolean().optional(),
+  currentPrice: z.string().max(128).optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
   description: CommerceProductDescriptionSchema,
   attributes: CommerceProductAttributesSchema,
   options: CommerceProductOptionsSchema,
@@ -70,6 +73,10 @@ export function verifyCommerceProductFacts(
       productId: product.data.productId,
       variantId: product.data.variantId,
       title: product.data.title,
+      ...(product.data.available !== null ? { available: product.data.available } : {}),
+      ...(product.data.unitPrice && product.data.currency
+        ? { currentPrice: product.data.unitPrice, currency: product.data.currency }
+        : {}),
       description: product.data.description ?? { status: "PARTIAL", text: "" },
       attributes: product.data.attributes ?? { status: "PARTIAL", items: [] },
       options: product.data.options ?? { status: "PARTIAL", items: [] },
@@ -81,6 +88,7 @@ export function verifyCommerceProductFacts(
 export function renderCommerceProductFacts(
   facts: readonly CommerceProductFact[],
   locale: ModaSupportedLanguageTag,
+  layout: { heading?: boolean; includeOptions?: boolean; compact?: boolean } = {},
 ): string {
   const [unavailable, incomplete, selected] = productFactMessages[locale];
   if (!facts.length) return unavailable;
@@ -94,7 +102,8 @@ export function renderCommerceProductFacts(
             ? labels[2]
             : labels[3],
       ];
-      if (f.description.text) lines.push(f.description.text);
+      if (!layout.compact && f.description.text) lines.push(f.description.text);
+      if (layout.compact) return lines.join("\n");
       const selectedLines = [
         ...new Set(f.selectedOptions.map((o) => `${o.name}: ${o.value}`)),
       ];
@@ -103,7 +112,7 @@ export function renderCommerceProductFacts(
           (a) =>
             `${a.name}: ${a.values.length ? a.values.join(", ") : unavailable}`,
         ),
-        ...f.options.items
+        ...(layout.includeOptions === false ? [] : f.options.items)
           .filter(
             (o) =>
               !f.attributes.items.some(
@@ -120,8 +129,9 @@ export function renderCommerceProductFacts(
       lines.push(
         ...new Set(factLines.filter((line) => !selectedLines.includes(line))),
       );
-      if (selectedLines.length) lines.push(`${selected}:`, ...selectedLines);
-      if (f.options.items.some((option) => option.values.length > 1))
+      if (layout.includeOptions !== false && selectedLines.length)
+        lines.push(`${selected}:`, ...selectedLines);
+      if (layout.includeOptions !== false && f.options.items.some((option) => option.values.length > 1))
         lines.push(catalogueLimitations[locale][1]);
       if (
         !f.description.text &&
@@ -136,7 +146,7 @@ export function renderCommerceProductFacts(
         )
       )
         lines.push(incomplete);
-      return [f.title, ...lines].join("\n");
+      return [...(layout.heading === false ? [] : [f.title]), ...lines].join("\n");
     })
     .join("\n\n");
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { IdSchema } from "./primitives";
 import {
   CommerceAnswerPresentationSelectionSchema,
+  CommerceProductRecommendationSelectionSchema,
   type CommerceAnswerPresentationSelection,
   type CommerceManifest,
   CommerceManifestSchema,
@@ -167,11 +168,7 @@ export function verifyCommerceAnswerPresentationSelection(
   | { kind: "verified"; selection: CommerceAnswerPresentationSelection }
   | { kind: "limitation"; reason: "INVALID_SELECTION" } {
   const parsed = CommerceAnswerPresentationSelectionSchema.safeParse(raw);
-  if (
-    !parsed.success ||
-    (parsed.data.productOptionSelections?.length &&
-      parsed.data.productDetailSelections?.length)
-  )
+  if (!parsed.success)
     return { kind: "limitation", reason: "INVALID_SELECTION" };
   return { kind: "verified", selection: parsed.data };
 }
@@ -194,7 +191,8 @@ export function normalizeCommerceProductSelections(
   }
   return normalized;
 }
-/** One product presentation mode per reply; shipping may accompany any mode. */
+
+/** Mixed sections require independently valid canonical product selections. */
 export function commerceProductSelectionConflict(
   details: Record<string, unknown>,
 ): string | null {
@@ -204,10 +202,50 @@ export function commerceProductSelectionConflict(
     "productOptionSelections",
   ].filter((key) => Array.isArray(details[key]) && details[key].length > 0);
   if (active.length < 2) return null;
+  const factsValid = CommerceAnswerPresentationSelectionSchema.safeParse({
+    productDetailSelections: details.productDetailSelections,
+    productOptionSelections: details.productOptionSelections,
+  }).success;
+  if (factsValid) {
+    if (!active.includes("productRecommendations")) return null;
+    if (
+      details.productRecommendationVersion === "1" &&
+      CommerceProductRecommendationSelectionSchema.safeParse({
+        productRecommendationVersion: details.productRecommendationVersion,
+        productRecommendations: details.productRecommendations,
+      }).success
+    ) return null;
+  }
   return active.includes("productRecommendations")
     ? "RECOMMENDATION_FACT_SELECTION_CONFLICT"
     : "DETAIL_OPTION_SELECTION_CONFLICT";
 }
+
+export type CommerceReplyProductPair = Readonly<{
+  productId: string;
+  variantId: string | null;
+}>;
+
+/** Stable presentation order keyed by the exact provider product and variant. */
+export function uniqueCommerceReplyProducts<T extends CommerceReplyProductPair>(products: readonly T[]): T[] {
+  const unique = new Map<string, T>();
+  for (const product of products) {
+    const key = JSON.stringify([product.productId, product.variantId]);
+    if (!unique.has(key)) unique.set(key, product);
+  }
+  return [...unique.values()];
+}
+
+export const RECOVERY_REPLY_LAYOUTS_KEY = "commerce.recoveryReplyLayouts";
+export const RecoveryReplyLayoutsSchema = z.strictObject({
+  singleItemHeading: z.enum(["BOLD", "PLAIN"]),
+  multipleItemMarkers: z.enum(["NUMBERED", "BULLETS"]),
+});
+export type RecoveryReplyLayouts = z.infer<typeof RecoveryReplyLayoutsSchema>;
+export const DEFAULT_RECOVERY_REPLY_LAYOUTS: Readonly<RecoveryReplyLayouts> = Object.freeze({
+  singleItemHeading: "BOLD",
+  multipleItemMarkers: "NUMBERED",
+});
 
 export const DEFAULT_COMMERCE_RUNNER_LIMITS = Object.freeze({
   modelSteps: 12,
