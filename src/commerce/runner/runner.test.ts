@@ -3327,7 +3327,9 @@ for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const)
     let step = 0;
     const steps = [
       nativeStep(call("commerce_get_product"), "shoes-lookup"),
-      nativeStep(final(answer), "answer-without-reference"),
+      platform === "WOOCOMMERCE"
+        ? { calls: [], text: answer.replyText, outputTokens: 60 }
+        : nativeStep(final(answer), "answer-without-reference"),
     ];
     f.input.dependencies.model.invoke = async (request) => {
       f.requests.push(request);
