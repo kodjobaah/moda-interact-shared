@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { CommerceProductSchema } from "../schemas.js";
+import type { CommerceFinalResponse } from "../response.js";
+import {
+  CommerceProductSchema,
+  productBelongsToDomain,
+  type CommerceProduct,
+} from "../schemas.js";
+import { normalizeCommerceProductSelections } from "../selection.js";
 import { stableJson, type PresentationDigest } from "./wrapper-projection.js";
 const BoundId = z.string().min(1).max(256);
 const Sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -180,6 +186,71 @@ export function chooseConversationProductRowSources(
     return source.kind === "SOURCE" ? [source] : [];
   });
 }
+
+/** Verify the first basket item with a usable photo for a reply without a product selection. */
+export async function resolveRecoveryReplyBasketPhoto(input: {
+  reply: Pick<CommerceFinalResponse, "answerKind" | "details">;
+  hasPresentedProducts: boolean;
+  basket: readonly unknown[];
+  shopId: string;
+  shopDomain: string;
+  platform: ConversationVerifiedProducts["platform"];
+  readProduct: (
+    pair: ConversationProductPair,
+  ) => Promise<CommerceProduct | null | undefined>;
+}) {
+  if (input.reply.answerKind !== "ANSWER" || input.hasPresentedProducts) return;
+  const details = normalizeCommerceProductSelections(input.reply.details);
+  if (
+    [
+      "productRecommendations",
+      "productDetailSelections",
+      "productOptionSelections",
+    ].some((field) => Array.isArray(details[field]) && details[field].length > 0) ||
+    ConversationProductPairSchema.safeParse(
+      details.shippingInformationSelection,
+    ).success
+  )
+    return;
+
+  const seen = new Set<string>();
+  for (const line of input.basket) {
+    if (!line || typeof line !== "object" || !("productId" in line))
+      continue;
+    const pair = ConversationProductPairSchema.safeParse({
+      productId: line.productId,
+      variantId: "variantId" in line ? line.variantId ?? null : null,
+    });
+    if (!pair.success) continue;
+    const identity = key(pair.data);
+    if (seen.has(identity)) continue;
+    seen.add(identity);
+    // An undefined read signals that further reads cannot be made on this turn.
+    const product = await input.readProduct(pair.data).catch(() => null);
+    if (product === undefined) return;
+    if (
+      !product ||
+      key(product) !== identity ||
+      !productBelongsToDomain(product, input.shopDomain)
+    )
+      continue;
+    const verifiedProducts = {
+      shopId: input.shopId,
+      platform: input.platform,
+      products: [product],
+    };
+    if (
+      chooseConversationProductImageSource({
+        shopId: input.shopId,
+        platform: input.platform,
+        displayedPairs: [pair.data],
+        verifiedProducts,
+      }).kind === "SOURCE"
+    )
+      return { displayedPairs: [pair.data], verifiedProducts };
+  }
+}
+
 export type ConversationMediaOmission =
   | "BINDING_DISABLED"
   | "NO_PRESENTED_PRODUCT"

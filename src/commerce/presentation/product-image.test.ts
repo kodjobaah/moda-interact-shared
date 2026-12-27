@@ -7,6 +7,7 @@ import { verifyCommerceProductFacts } from "./facts.js";
 import {
   buildConversationDeliveryPlan,
   chooseConversationProductImageSource,
+  resolveRecoveryReplyBasketPhoto,
   ConversationDeliveryPlanSchema,
   ConversationPreparedProductImageSchema,
   ConversationProductImageBindingSchema,
@@ -147,6 +148,51 @@ test("both platforms, exact variant and Woo simple provenance; never use later p
       code: "PRODUCT_IMAGE_IDENTITY_INVALID",
     });
 });
+for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const)
+  test(`a reply without a product reference uses the first verified basket photo for ${platform}`, async () => {
+    const first = {
+      productId: platform === "SHOPIFY" ? "gid://shopify/Product/30" : "30",
+      variantId: null,
+    };
+    const second = {
+      productId: platform === "SHOPIFY" ? "gid://shopify/Product/31" : "31",
+      variantId: null,
+    };
+    const reads: string[] = [];
+    const input = {
+      reply: { answerKind: "ANSWER" as const, details: {} },
+      hasPresentedProducts: false,
+      basket: [first, first, second],
+      shopId: "shop",
+      shopDomain: "merchant.example",
+      platform,
+      readProduct: async (selected: typeof pair) => {
+        reads.push(selected.productId);
+        if (selected.productId === first.productId) throw Error("UNAVAILABLE");
+        return product(selected);
+      },
+    };
+    assert.deepEqual(await resolveRecoveryReplyBasketPhoto(input), {
+      displayedPairs: [second],
+      verifiedProducts: { shopId: "shop", platform, products: [product(second)] },
+    });
+    assert.deepEqual(reads, [first.productId, second.productId]);
+    for (const override of [
+      { hasPresentedProducts: true },
+      { reply: { answerKind: "REFER_TO_STORE" as const, details: {} } },
+      {
+        reply: {
+          answerKind: "ANSWER" as const,
+          details: { productDetailSelections: [first] },
+        },
+      },
+    ])
+      assert.equal(
+        await resolveRecoveryReplyBasketPhoto({ ...input, ...override }),
+        undefined,
+      );
+    assert.deepEqual(reads, [first.productId, second.productId]);
+  });
 test("delivery precedence, exact identity and Unicode caption/body boundaries preserve full text", () => {
   assert.equal(plan().plan.kind, "IMAGE");
   for (const [overrides, reason] of [
