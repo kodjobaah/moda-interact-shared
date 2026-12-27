@@ -146,6 +146,87 @@ test("plain text balanced formatting, safe links, Unicode, inert HTML, unmatched
     "https://shop.example/a**native** text",
   );
 });
+test("the shared agent reply composer formats the model's basket table", () => {
+  const replyText = [
+    "Here's what's in your basket, Test:",
+    "",
+    "| Item | Qty | Price |",
+    "|------|:---:|------:|",
+    "| 👕 **Shirt - Green** | 1 | £20 |",
+    "| 🧥 Jacket | 1 | £25 |",
+    "| 👕 Shirt - Cream | 1 | £25 |",
+    "| 👕 Shirt | 1 | £18 |",
+    "",
+    "Total: £88",
+    "You also have discount code TEST20, subject to checkout eligibility.",
+    "[Return to checkout](https://shop.example/checkout)",
+  ].join("\n");
+  const answer = { ...envelope, replyText };
+  const result = composeCommerceWhatsAppPreview({
+    envelope: answer,
+    presentation: projection,
+    responseStyle: "AGENT",
+    wrapper: wrapper(),
+  });
+
+  assert.equal(result.kind, "ready");
+  if (result.kind === "ready") {
+    assert.equal(
+      result.body,
+      [
+        "Welcome",
+        "Here's what's in your basket, Test:",
+        "",
+        "- 👕 Shirt - Green · Qty 1 · Price £20",
+        "- 🧥 Jacket · Qty 1 · Price £25",
+        "- 👕 Shirt - Cream · Qty 1 · Price £25",
+        "- 👕 Shirt · Qty 1 · Price £18",
+        "",
+        "Total: £88",
+        "You also have discount code TEST20, subject to checkout eligibility.",
+        "Return to checkout: https://shop.example/checkout",
+      ].join("\n"),
+    );
+  }
+  assert.equal(answer.replyText, replyText);
+});
+
+test("tables without outer pipes preserve escaped pipes, blank cells and model wording", () => {
+  assert.equal(
+    normalizeCommerceReplyText(
+      [
+        "Variantes disponíveis",
+        "Produto | Tamanho | Cor",
+        ":--- | :---: | ---:",
+        "Camisa \\| Listrada | M | Azul",
+        "Casaco | G |",
+        "As cores estão sujeitas a disponibilidade.",
+      ].join("\r\n"),
+    ),
+    [
+      "Variantes disponíveis",
+      "- Camisa | Listrada · Tamanho M · Cor Azul",
+      "- Casaco · Tamanho G",
+      "As cores estão sujeitas a disponibilidade.",
+    ].join("\r\n"),
+  );
+});
+
+test("standalone pipe text and tables in fenced code stay literal", () => {
+  const text = [
+    "View A | View B",
+    "| Colour | Size |",
+    "| red | large |",
+    "",
+    "```markdown",
+    "| Colour | Size |",
+    "| --- | --- |",
+    "| red | large |",
+    "```",
+  ].join("\n");
+  assert.equal(normalizeCommerceReplyText(text), text);
+});
+
 test("wrapper golden render/hash/provenance and checkout omission preserve existing rules", () => {
   const w = wrapper();
   const result = composeCommerceWhatsAppPreview({

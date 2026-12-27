@@ -1,4 +1,3 @@
-import { commerceStoreHostname } from "../schemas.js";
 import { canonicalJson } from "../canonical-json.js";
 import {
   composeCommerceWhatsAppPreview,
@@ -8,16 +7,9 @@ import {
   readCommonRecoveryLayoutReference,
   type CommonRecoveryLayoutReference,
 } from "./common-recovery-layout.js";
-import {
-  buildConversationBrandImageDeliveryPlan,
-  type ConversationMediaDeliveryPlan,
-  type ConversationPreparedBrandImage,
-} from "./brand-image.js";
+import type { ConversationMediaDeliveryPlan } from "./brand-image.js";
 import { DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS } from "../selection.js";
-import {
-  buildRecoveryMultipartDeliveryPlan,
-  type RecoveryMultipartDeliveryPart,
-} from "./recovery-multipart.js";
+import type { RecoveryMultipartDeliveryPart } from "./recovery-multipart.js";
 import type {
   PreparedWrapper,
   VerifiedWrapperContext,
@@ -259,45 +251,6 @@ export function composePublishedRecoveryReplyAnswer(input: {
   });
 }
 
-/** Plain or branded header for the exact verified merchant. */
-export function buildPublishedRecoveryReplyHeader(input: {
-  body: string;
-  shopId: string;
-  websiteUrl: string;
-  logo?: ConversationPreparedBrandImage | null;
-  publicOrigin?: string;
-}) {
-  const { body, shopId, websiteUrl, logo, publicOrigin } = input;
-  const plan = { schemaVersion: 1, kind: "TEXT", body } as const;
-  if (
-    Array.from(body).length > 1024 ||
-    !logo ||
-    publicOrigin !== logo.publicOrigin ||
-    logo.origin.shopId !== shopId ||
-    !["LOGO", "SQUARE_LOGO"].includes(logo.origin.role) ||
-    logo.origin.shopDomain !== commerceStoreHostname(websiteUrl)
-  )
-    return plan;
-  const result = buildConversationBrandImageDeliveryPlan({
-    plan,
-    origin: logo.origin,
-    publicOrigin,
-    image: logo,
-  });
-  return result.plan.kind === "BRAND_IMAGE" ? result.plan : plan;
-}
-
-/** The non-composite production delivery layout. All media is supplied by the host. */
-export function recoveryReplyProductCaption(
-  boundaries: RecoveryReplyBoundaries,
-  brandedMainReply: boolean,
-): string {
-  const answer = boundaries.body + boundaries.footer;
-  return !brandedMainReply && Array.from(answer).length <= 1024
-    ? answer
-    : boundaries.footer;
-}
-
 /** The shopper sees the brand, then the available photos, then the complete answer. */
 export function recoveryReplyBodyParts(
   boundaries: RecoveryReplyBoundaries,
@@ -323,55 +276,4 @@ export function recoveryReplyBodyParts(
       },
     },
   ];
-}
-
-export function buildPublishedRecoveryReplyParts(input: {
-  boundaries: RecoveryReplyBoundaries;
-  checkoutUrl: string;
-  header: Extract<
-    ConversationMediaDeliveryPlan,
-    { kind: "TEXT" | "BRAND_IMAGE" }
-  >;
-  product?: ConversationMediaDeliveryPlan | null;
-  brandedMainReply: boolean;
-}) {
-  const { boundaries, checkoutUrl, header, product, brandedMainReply } = input;
-  const body = boundaries.header + boundaries.body + boundaries.footer;
-  const answerBody = boundaries.body + boundaries.footer;
-  const parts: RecoveryMultipartDeliveryPart[] = [];
-  if (brandedMainReply) {
-    const main =
-      Array.from(body).length <= 1024 && header.kind === "BRAND_IMAGE"
-        ? { ...header, body }
-        : ({ schemaVersion: 1, kind: "TEXT", body } as const);
-    if (main.kind === "BRAND_IMAGE" || product?.kind === "IMAGE")
-      parts.push({ role: "HEADER", plan: main });
-    else parts.push({ role: "ANSWER", plan: main });
-    if (product?.kind === "IMAGE")
-      parts.push({ role: "PRODUCT", plan: product });
-  } else {
-    parts.push({ role: "HEADER", plan: header });
-    if (product?.kind === "IMAGE") {
-      parts.push({ role: "PRODUCT", plan: product });
-      if (Array.from(answerBody).length > 1024)
-        parts.push({
-          role: "ANSWER",
-          plan: { schemaVersion: 1, kind: "TEXT", body: answerBody },
-        });
-    } else
-      parts.push({
-        role: "ANSWER",
-        plan: { schemaVersion: 1, kind: "TEXT", body: answerBody },
-      });
-  }
-  try {
-    return buildRecoveryMultipartDeliveryPlan({ parts, checkoutUrl });
-  } catch {
-    return buildRecoveryMultipartDeliveryPlan({
-      parts: [
-        { role: "ANSWER", plan: { schemaVersion: 1, kind: "TEXT", body } },
-      ],
-      checkoutUrl,
-    });
-  }
 }
