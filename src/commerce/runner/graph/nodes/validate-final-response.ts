@@ -8,13 +8,15 @@ import {
   type CurrentTurnToolPayload,
 } from "../../tool-transcript.js";
 import { hasCommerceAcceptedProductSelection } from "../../../recommendation-selection.js";
+import type { CommerceFinalResponse } from "../../../response.js";
 import {
   hasObservedProducts,
   productSelectionFields,
+  singleObservedProductDetail,
 } from "../../product-selection.js";
 import { RunnerFailure } from "../../failure.js";
 import { validateFinalResponse } from "../../final-response.js";
-import { logModelInvalid } from "../../observability.js";
+import { logModelInvalid, safeLog } from "../../observability.js";
 import { safeReferralText } from "../../safe-referral-text.js";
 import type { CommerceTurnGraphExecution } from "../graph.js";
 import type { CommerceTurnGraphStateValue } from "../state.js";
@@ -64,6 +66,13 @@ export function validateFinalResponseNode(
         };
       return {};
     };
+    const accept = (finalResult: CommerceFinalResponse) => ({
+      finalResult,
+      ...withOutcome({
+        kind: "runner-feedback",
+        reasonCode: "FINAL_RESPONSE_ACCEPTED",
+      }),
+    });
     let validationPhase: "schema" | "selection" | "observations" = "schema";
     try {
       // Natural text may finish a turn, but cannot override mandatory referral
@@ -112,8 +121,9 @@ export function validateFinalResponseNode(
           execution.runtime.checkCancellationAndDeadline,
       });
       validationPhase = "selection";
-      const supportsSelections =
-        productSelectionFields(execution.prepared.response).length > 0;
+      const selectionFields = productSelectionFields(
+        execution.prepared.response,
+      );
       const selected = hasCommerceAcceptedProductSelection(
         final.details,
         execution.prepared.response,
@@ -123,15 +133,38 @@ export function validateFinalResponseNode(
       validationPhase = "observations";
       const observedProducts = hasObservedProducts(state.runtimeMessages);
       validationPhase = "selection";
-      // One correction uses the existing model-step/deadline budget. Never guess
-      // selections or replay provider calls on the model's behalf.
       if (
         !state.requiredReferral &&
         final.answerKind === "ANSWER" &&
-        supportsSelections &&
+        selectionFields.length > 0 &&
         observedProducts &&
         !selected
       ) {
+        if (
+          !state.terminalProjection &&
+          !execution.prepared.finalizeTerminal &&
+          state.pendingStep.calls.length === 1 &&
+          Object.keys(final.details).length === 0 &&
+          selectionFields.includes("productDetailSelections")
+        ) {
+          const product = singleObservedProductDetail(state.runtimeMessages);
+          if (product) {
+            const completed = execution.prepared.finalSchema.safeParse({
+              ...final,
+              details: { productDetailSelections: [product] },
+            });
+            if (completed.success) {
+              safeLog(
+                execution.logger,
+                "info",
+                "commerce.turn.final.product_reference_restored",
+                { modelStep: state.modelSteps },
+              );
+              return accept(completed.data);
+            }
+          }
+        }
+        // One correction uses the existing model-step and deadline budget.
         if (state.selectionRepairUsed || state.terminalProjection)
           throw new RunnerFailure("INVALID_FINAL", {
             stage: "final.validate",
@@ -153,13 +186,7 @@ export function validateFinalResponseNode(
           }),
         };
       }
-      return {
-        finalResult: final,
-        ...withOutcome({
-          kind: "runner-feedback",
-          reasonCode: "FINAL_RESPONSE_ACCEPTED",
-        }),
-      };
+      return accept(final);
     } catch (error) {
       logModelInvalid(
         execution.logger,
