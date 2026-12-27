@@ -92,6 +92,25 @@ function harness(
   return { invoke: invoke.invoke.bind(invoke), captured };
 }
 
+test("OpenRouter preserves a long visible draft and its structured calls for the runner", async () => {
+  const content = "DeepSeek draft ".repeat(400);
+  const toolCalls = [{ name: "read_product", args: { handle: "coat" } }];
+  const { invoke } = harness({
+    content,
+    tool_calls: toolCalls,
+    usage_metadata: { output_tokens: 1000 },
+  });
+  const step = await invoke(
+    { ...request, maxOutputTokens: 2000 },
+    AbortSignal.timeout(1000),
+  );
+
+  assert.equal(step.text, content);
+  assert.deepEqual(step.calls, [
+    { name: "read_product", arguments: { handle: "coat" } },
+  ]);
+});
+
 test("OpenRouter config maps named fields and preserves unknown snake_case options", () => {
   const { captured } = harness();
   assert.equal(captured.modelOptions.model, "anthropic/claude-4-sonnet");

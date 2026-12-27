@@ -664,11 +664,6 @@ export function createOpenRouterInvoker(
               request.maxOutputTokens,
               request.tools.map((t) => t.name),
             );
-          if (step.text && step.text.length > 4096)
-            throw unavailable({
-              stage: "response",
-              reason: "PROVIDER_RESPONSE_INVALID",
-            });
           return step;
         } catch (error) {
           const reason =

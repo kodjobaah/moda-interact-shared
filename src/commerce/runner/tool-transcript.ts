@@ -157,9 +157,7 @@ function validateTranscript(
           (row.terminalOnly && !allowTerminalOnly) ||
           !Array.isArray(row.calls) ||
           row.calls.length > 32 ||
-          (Object.hasOwn(row, "text") &&
-            (typeof row.text !== "string" ||
-              (!row.terminalOnly && row.text.length > 4096)))
+          (Object.hasOwn(row, "text") && typeof row.text !== "string")
         )
           fail();
         if (row.terminalOnly) {

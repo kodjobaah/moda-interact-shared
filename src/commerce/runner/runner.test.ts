@@ -3326,6 +3326,69 @@ test("native final schema repair pairs the real invalid final call and keeps exi
   });
   assert.deepEqual(f.requests[1]!.messages, []);
 });
+
+test("native WooCommerce replies repair an oversized plain draft using verified results", async () => {
+  const f = productResultFixture("commerce_get_product", {
+    ...optionBoundaryProduct(),
+    productId: "22",
+    variantId: null,
+  });
+  f.input.platform = "WOOCOMMERCE";
+  f.input.toolProtocol = "native";
+  const draft = "A verbose product availability and price answer. ".repeat(100);
+  const answer = {
+    ...exampleFinal,
+    answerKind: "ANSWER",
+    referralReason: null,
+    replyText: "The saved option is available for £18.",
+  };
+  const steps = [
+    nativeStep(call("commerce_get_product"), "verified-product"),
+    { calls: [], text: draft, outputTokens: 120 },
+    nativeStep(final(answer), "corrected-reply"),
+  ];
+  f.input.dependencies.model.invoke = async (request) => {
+    f.requests.push(request);
+    assert.ok(f.requests.length <= steps.length);
+    return steps[f.requests.length - 1]!;
+  };
+
+  const result = await runCommerceTurn(f.input);
+
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.equal(result.result.replyText, answer.replyText);
+  assert.equal(result.usage.remoteCalls, 1);
+  assert.equal(f.requests[2]!.requiredToolName, "finalResponse");
+  assert.match(
+    f.requests[2]!.instructions.join("\n"),
+    /keeping the verified facts needed to answer the question/,
+  );
+  assert.deepEqual(f.requests[2]!.messages, f.requests[1]!.messages);
+  const transcript = readCurrentTurnTransportTranscript(
+    f.requests[2]!.toolTranscript,
+  );
+  assert.deepEqual(transcript.slice(-2), [
+    { role: "assistant", calls: [], text: draft },
+    {
+      role: "runner-feedback",
+      reasonCode: "FINAL_SCHEMA_INVALID",
+      issuePaths: ["replyText"],
+    },
+  ]);
+});
+
+test("a valid structured reply can complete despite an oversized accompanying draft", async () => {
+  const step = nativeStep(final(), "structured-reply");
+  const f = fixture([{ ...step, text: "Redundant prose. ".repeat(300) }]);
+  f.input.toolProtocol = "native";
+
+  const result = await runCommerceTurn(f.input);
+
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.equal(result.result.replyText, exampleFinal.replyText);
+  assert.equal(f.requests.length, 1);
+});
+
 test("native cached product results use the new requesting ID without another provider read", async () => {
   const f = productResultFixture(
     "commerce_get_product",

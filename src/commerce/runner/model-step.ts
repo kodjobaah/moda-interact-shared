@@ -43,8 +43,6 @@ export function validateModelStep(
 
     if (Object.hasOwn(value, "text")) {
       if (typeof value.text !== "string") invalidStep("MODEL_TEXT_NOT_STRING");
-      if (!terminalToolNames && value.text.length > 4096)
-        invalidStep("MODEL_TEXT_TOO_LONG");
     }
 
     const calls = value.calls as unknown[];

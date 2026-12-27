@@ -51,11 +51,6 @@ const invalidCases: ReadonlyArray<{
     reasonCode: "MODEL_TEXT_NOT_STRING",
   },
   {
-    name: "oversized natural text",
-    step: { ...valid(), text: "x".repeat(4097) },
-    reasonCode: "MODEL_TEXT_TOO_LONG",
-  },
-  {
     name: "too many calls",
     step: {
       ...valid(),
