@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   runCommerceTurn,
+  recoveryReplyGenerationDeadlineAt,
   CommerceModelInvocationFailure,
   PLATFORM_INSTRUCTIONS,
   RUNTIME_DATA_AUTHORITY_INSTRUCTION,
@@ -2157,6 +2158,55 @@ function productResultFixture(
   });
   return { ...f, payload };
 }
+test("the recovery reply deadline keeps delivery time within the caller's turn", () => {
+  const startedAt = 1000;
+  assert.equal(recoveryReplyGenerationDeadlineAt(startedAt, 300_000), startedAt + 285_000);
+  assert.equal(recoveryReplyGenerationDeadlineAt(startedAt, 1_000), startedAt + 500);
+});
+
+test("WooCommerce lookups send JSON null for a model’s string null variant", async () => {
+  const f = productResultFixture("commerce_get_product", {
+    ...optionBoundaryProduct(),
+    variantId: null,
+  });
+  const inputSchema = {
+    type: "object" as const,
+    properties: {
+      productId: { type: "string" as const, maxLength: 128 },
+      variantId: { type: ["string", "null"] as [string, "null"], maxLength: 128 },
+    },
+    required: ["productId", "variantId"],
+    additionalProperties: false as const,
+  };
+  f.input.manifest.capabilities[0]!.toolDescriptor.inputSchema = inputSchema;
+  const tool = f.input.dependencies.tools[0]!;
+  tool.descriptor.inputSchema = inputSchema;
+  const response = tool.execute;
+  const checked: unknown[] = [];
+  tool.execute = async (args, signal) => {
+    checked.push(args);
+    return response(args, signal);
+  };
+  let step = 0;
+  f.input.dependencies.model.invoke = async () =>
+    step++ === 0
+      ? {
+          calls: [
+            { name: "commerce_get_product", arguments: { productId: "7", variantId: "null" } },
+            { name: "commerce_get_product", arguments: { productId: "7", variantId: "8" } },
+          ],
+          outputTokens: 20,
+        }
+      : final({ ...exampleFinal, answerKind: "ANSWER", referralReason: null });
+
+  const result = await runCommerceTurn(f.input);
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.deepEqual(checked, [
+    { productId: "7", variantId: null },
+    { productId: "7", variantId: "8" },
+  ]);
+});
+
 const optionBoundaryProduct = () => ({
   productId: "7",
   variantId: "8",

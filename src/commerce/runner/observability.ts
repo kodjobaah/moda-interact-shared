@@ -58,7 +58,7 @@ export function elapsedDuration(
 ): number {
   const elapsed = input.dependencies.now() - startedAt;
   if (!Number.isFinite(elapsed)) return 0;
-  return Math.max(0, Math.min(90000, elapsed));
+  return Math.max(0, elapsed);
 }
 
 export function logModelStarted(

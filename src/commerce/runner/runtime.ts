@@ -14,7 +14,7 @@ type BoundedOperationContext = Pick<
 // Node/browser timers overflow above this delay. Schedule in segments rather
 // than silently shortening a caller-provided deadline to a few milliseconds.
 const MAX_TIMEOUT_MS = 2_147_483_647;
-function scheduleTimeout(callback: () => void, delayMs: number): () => void {
+function scheduleTimeout(callback: () => void, delayMs: number, unref = false): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cancelled = false;
   const schedule = (remainingMs: number) => {
@@ -25,12 +25,37 @@ function scheduleTimeout(callback: () => void, delayMs: number): () => void {
       if (next > 0) schedule(next);
       else callback();
     }, interval);
+    if (unref && typeof timer === "object") timer.unref();
   };
   schedule(delayMs);
   return () => {
     cancelled = true;
     clearTimeout(timer);
   };
+}
+
+export const RECOVERY_REPLY_DELIVERY_RESERVE_MS = 15_000;
+
+export function recoveryReplyGenerationDeadlineAt(
+  startedAt: number,
+  deadlineMs: number,
+): number {
+  const deliveryReserve = Math.min(
+    RECOVERY_REPLY_DELIVERY_RESERVE_MS,
+    Math.floor(deadlineMs / 2),
+  );
+  return startedAt + deadlineMs - deliveryReserve;
+}
+
+export function commerceDeadlineSignal(delayMs: number): AbortSignal {
+  if (delayMs <= MAX_TIMEOUT_MS) return AbortSignal.timeout(delayMs);
+  const controller = new AbortController();
+  scheduleTimeout(
+    () => controller.abort(new DOMException("The operation timed out", "TimeoutError")),
+    delayMs,
+    true,
+  );
+  return controller.signal;
 }
 
 export type CommerceTurnRuntime = {

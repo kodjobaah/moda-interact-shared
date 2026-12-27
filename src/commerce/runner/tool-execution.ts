@@ -151,8 +151,18 @@ export async function executeToolCalls(input: {
       continue;
     }
     resolveToolCall(call.name, input.prepared, input.availableTools);
+    // Models can emit the string "null" for a product with no variant.
+    const rawArguments = call.arguments;
+    const toolArguments =
+      call.name === "commerce_get_product" &&
+      typeof rawArguments === "object" &&
+      rawArguments !== null &&
+      "variantId" in rawArguments &&
+      rawArguments.variantId === "null"
+        ? { ...rawArguments, variantId: null }
+        : rawArguments;
     const args = compileSubset(tool.descriptor.inputSchema, "input").safeParse(
-      call.arguments,
+      toolArguments,
     );
     if (!args.success) {
       recordResult(call, {
