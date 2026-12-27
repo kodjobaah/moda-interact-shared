@@ -212,17 +212,39 @@ test("tables without outer pipes preserve escaped pipes, blank cells and model w
   );
 });
 
-test("standalone pipe text and tables in fenced code stay literal", () => {
+test("the formatter unwraps fenced Markdown tables and preserves ordinary pipe text", () => {
+  const plain = ["View A | View B", "| Colour | Size |", "| red | large |"];
+  for (const label of ["markdown", "text", ""]) {
+    assert.equal(
+      normalizeCommerceReplyText(
+        [
+          ...plain,
+          "",
+          "```" + label,
+          "| Colour | Size |",
+          "| --- | --- |",
+          "| red | large |",
+          "```",
+          "Ask me if you need help.",
+        ].join("\n"),
+      ),
+      [...plain, "", "- red · Size large", "Ask me if you need help."].join("\n"),
+    );
+  }
+});
+
+test("the formatter preserves non-Markdown fenced code and unmatched fences", () => {
   const text = [
-    "View A | View B",
+    "```javascript",
     "| Colour | Size |",
+    "| --- | --- |",
     "| red | large |",
+    "```",
     "",
     "```markdown",
     "| Colour | Size |",
     "| --- | --- |",
     "| red | large |",
-    "```",
   ].join("\n");
   assert.equal(normalizeCommerceReplyText(text), text);
 });
