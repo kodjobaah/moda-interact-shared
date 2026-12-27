@@ -178,6 +178,35 @@ test("ignored observations preserve timestamp and identity rejects before evicti
 });
 
 import { recordCommerceProductPresentation as record } from "./product-context.js";
+for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const) {
+  test(`records all four verified products from a mixed ${platform} reply`, () => {
+    const products = [[2, 24], [1, 11], [2, 21], [3, 31]].map(
+      ([productNumber, variantNumber]) => ({
+        ...product(
+          platform === "SHOPIFY"
+            ? `gid://shopify/Product/${productNumber}`
+            : String(productNumber),
+        ),
+        variantId: platform === "SHOPIFY"
+          ? `gid://shopify/ProductVariant/${variantNumber}`
+          : String(variantNumber),
+      }),
+    );
+    const shop = { ...identity, platform };
+    const context = merge(null, [observation(products)], shop);
+    const pairs = products.map(({ productId, variantId }) => ({
+      productId,
+      variantId,
+    }));
+    const recorded = record(context, pairs, shop);
+    assert.deepEqual(recorded.presentation?.references, pairs);
+    assert.deepEqual(
+      merge(recorded, [], { ...shop, now: now + 1000 }).presentation?.references,
+      pairs,
+    );
+  });
+}
+
 test("presentation order survives reference recency, arbitrary selected options remain labels only", () => {
   const p = {
     ...product("20"),

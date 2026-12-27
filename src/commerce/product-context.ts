@@ -5,6 +5,11 @@ import {
 } from "./schemas.js";
 const id = z.string().min(1).max(128);
 const date = z.iso.datetime({ offset: false });
+const MAX_PRODUCT_CONTEXT_REFERENCES = 20;
+const presentedProductReferences = z
+  .array(z.strictObject({ productId: id, variantId: id.nullable() }))
+  .max(MAX_PRODUCT_CONTEXT_REFERENCES);
+
 export const CommerceConversationProductContextSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
@@ -21,12 +26,10 @@ export const CommerceConversationProductContextSchema = z
           observedAt: date,
         }),
       )
-      .max(20),
+      .max(MAX_PRODUCT_CONTEXT_REFERENCES),
     presentation: z
       .strictObject({
-        references: z
-          .array(z.strictObject({ productId: id, variantId: id.nullable() }))
-          .max(3),
+        references: presentedProductReferences,
         presentedAt: date,
       })
       .optional(),
@@ -142,7 +145,7 @@ export function mergeConversationProductContext(
             ? 1
             : 0),
     )
-    .slice(0, 20);
+    .slice(0, MAX_PRODUCT_CONTEXT_REFERENCES);
   const result: CommerceConversationProductContext = {
     schemaVersion: 1 as const,
     shopId: identity.shopId,
@@ -223,10 +226,7 @@ export function recordCommerceProductPresentation(
   identity: CommerceProductContextIdentity,
 ): CommerceConversationProductContext {
   const fresh = mergeConversationProductContext(context, [], identity);
-  const parsed = z
-    .array(z.strictObject({ productId: id, variantId: id.nullable() }))
-    .max(3)
-    .safeParse(pairs);
+  const parsed = presentedProductReferences.safeParse(pairs);
   if (
     !parsed.success ||
     new Set(pairs.map((p) => JSON.stringify([p.productId, p.variantId])))
