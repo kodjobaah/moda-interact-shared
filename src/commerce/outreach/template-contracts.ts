@@ -206,6 +206,11 @@ export type PreparedOutreachBrandMediaItem = z.infer<
 export type PreparedOutreachBrandMedia = z.infer<
   typeof PreparedOutreachBrandMediaSchema
 >;
+export const SavedOutreachItemsSchema = z.array(z.strictObject({
+  title: z.string().max(160),
+  quantity: z.number().int().positive().safe(),
+  variantTitle: z.string().max(160).nullable(),
+})).max(100);
 export const InitialOutreachRenderInputSchema = z.strictObject({
   schemaVersion: z.literal(1),
   evaluation: ReadyEvaluationSchema,
@@ -221,11 +226,20 @@ export const InitialOutreachRenderInputSchema = z.strictObject({
     customerFirstName: z.string().max(200).nullable(),
     checkoutUrl: https,
     shopCategory: z.string().max(200).nullable(),
+    savedItems: SavedOutreachItemsSchema.optional(),
   }),
   headerMedia: ReadyMediaSchema.nullable(),
   preparedBrand: PreparedOutreachBrandSchema.nullable().optional(),
   preparedBrandMedia: PreparedOutreachBrandMediaSchema.nullable().optional(),
 });
+export const SavedInitialOutreachRenderInputSchema = InitialOutreachRenderInputSchema.extend({
+  evaluation: z.strictObject({
+    kind: z.literal("saved_basket"),
+    shopId: hostId,
+    items: SavedOutreachItemsSchema,
+  }),
+});
+export type SavedInitialOutreachRenderInput = z.infer<typeof SavedInitialOutreachRenderInputSchema>;
 export const RenderReasonSchema = z.enum([
   "INVALID_REQUEST",
   "INVALID_LANGUAGE",

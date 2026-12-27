@@ -11,10 +11,12 @@ export type {
 export {
   InitialOutreachRenderInputSchema,
   InitialOutreachRenderResultSchema,
+  SavedOutreachItemsSchema,
 } from "./template-contracts.js";
 export type {
   InitialOutreachRenderInput,
   InitialOutreachRenderResult,
+  SavedInitialOutreachRenderInput,
 } from "./template-contracts.js";
 export {
   evaluateInitialOutreach,
@@ -26,7 +28,7 @@ export {
   requiresCheckoutValidation,
 } from "./eligibility.js";
 export { selectInitialOutreachOffers } from "./combinations.js";
-export { renderInitialOutreachPreview } from "./render.js";
+export { renderInitialOutreachPreview, renderSavedInitialOutreachPreview } from "./render.js";
 export {
   selectRecoveryAssignment,
   selectGreetingCandidates,
@@ -65,3 +67,4 @@ export {
   proactiveOutreachLanguageOrder,
   supportedOutreachLocale,
 } from "./recipient-language.js";
+export { readInitialOutreachProductBatches } from "./product-batches.js";

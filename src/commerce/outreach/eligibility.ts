@@ -4,7 +4,7 @@ import {
   CommerceDiscountDetailsSchema,
 } from "../schemas.js";
 import type { z } from "zod";
-import { decimalToMinorUnits, isValidDecimal } from "./money.js";
+import { decimalToMinorUnits, isValidDecimal, sumPurchaseSubtotal } from "./money.js";
 export type DiscountEligibilityDecision = Readonly<{
   offerId: string;
   verdict: "SUPPORTED" | "NOT_APPLICABLE" | "UNVERIFIABLE";
@@ -23,6 +23,7 @@ export type ObservedDiscount = Readonly<{
 }>;
 export type DiscountEvaluationPurchase = Readonly<{
   provider: "SHOPIFY" | "WOOCOMMERCE";
+  partialBasket?: boolean;
   mode: "NONE" | "FIXED" | "AI_BEST_APPLICABLE";
   authorisedDiscountIds: readonly string[];
   currency: string | null;
@@ -34,6 +35,7 @@ export type DiscountEvaluationPurchase = Readonly<{
     collectionIds: readonly string[] | null;
     isSaleItem: boolean | null;
     quantity: number | null;
+    unitPrice?: string | null;
   }>[];
   currentMerchandiseSubtotal: null | Readonly<{
     amountDecimal: string;
@@ -200,6 +202,51 @@ function lineExcluded(
   }
   return unknown ? "unknown" : "clear";
 }
+
+function isIndependentProductDiscount(facts: CommerceDiscountConditionFacts): boolean {
+  const target = facts.targeting;
+  const classes = facts.combination.discountClasses;
+  const productScoped = (classes?.length === 1 && classes[0] === "PRODUCT") ||
+    (facts.provider === "WOOCOMMERCE" &&
+      facts.discountKind === "PERCENTAGE" && target.kind !== "ALL");
+  const maximum = effectiveAmount(facts.maximumSubtotal, facts.provider);
+  return Boolean(
+    productScoped &&
+    ["PERCENTAGE", "FIXED_AMOUNT"].includes(facts.discountKind) &&
+    facts.completeness === "COMPLETE" &&
+    facts.unrepresentedConditions.length === 0 &&
+    target.kind !== "UNKNOWN" &&
+    target.excludedProductIds.length === 0 &&
+    target.excludedVariantIds.length === 0 &&
+    target.excludedCategoryIds.length === 0 &&
+    target.excludedCollectionIds.length === 0 &&
+    "effective" in maximum && !maximum.effective &&
+    (facts.excludesSaleItems === false ||
+      (facts.provider === "SHOPIFY" && facts.excludesSaleItems === null)),
+  );
+}
+
+function verifiedProductMinimumsMet(
+  facts: CommerceDiscountConditionFacts,
+  currency: string | null,
+  lines: readonly Line[],
+): boolean {
+  const minimum = effectiveAmount(facts.minimumSubtotal, facts.provider);
+  if ("invalid" in minimum) return false;
+  if (minimum.effective) {
+    if (!currency || currency !== facts.subtotalRequirementCurrency) return false;
+    const required = decimalToMinorUnits(minimum.amount, currency);
+    const verified = sumPurchaseSubtotal(lines.flatMap((line) =>
+      line.unitPrice != null && line.quantity != null
+        ? [{ amountDecimal: line.unitPrice, quantity: line.quantity }]
+        : [],
+    ), currency);
+    if (required === null || verified === null || verified < required) return false;
+  }
+  return facts.minimumQuantity === null ||
+    lines.reduce((quantity, line) => quantity + BigInt(line.quantity ?? 0), 0n) >= BigInt(facts.minimumQuantity);
+}
+
 export function evaluatePurchaseDiscount(input: {
   purchase: DiscountEvaluationPurchase;
   offerFromOptions: Offer | null;
@@ -208,6 +255,7 @@ export function evaluatePurchaseDiscount(input: {
   allowCheckoutValidation?: boolean;
 }): DiscountEligibilityDecision {
   const { purchase, offerFromOptions: option, details } = input;
+  const allowCheckoutValidation = input.allowCheckoutValidation && !purchase.partialBasket;
   const id = option?.offerId ?? details?.offer.offerId ?? "unknown";
   if (
     !(input.evaluatedAt instanceof Date) ||
@@ -249,14 +297,24 @@ export function evaluatePurchaseDiscount(input: {
     return decision(id, "NOT_APPLICABLE", [], ["OFFER_UNSUPPORTED"]);
   const supportUnknown =
     option.support !== "SUPPORTED" || details.offer.support !== "SUPPORTED";
-  if (supportUnknown && !input.allowCheckoutValidation)
+  if (supportUnknown && !allowCheckoutValidation)
     return decision(id, "UNVERIFIABLE", [], ["OFFER_SUPPORT_UNKNOWN"]);
   if (
     option.method === "CODE" &&
     (!option.code || !option.code.trim() || /[\r\n]/.test(option.code))
   )
     return decision(id, "UNVERIFIABLE", [], ["DELIVERABLE_CODE_UNVERIFIED"]);
-  const facts = details.facts;
+  const sourceFacts = details.facts;
+  if (purchase.partialBasket && !isIndependentProductDiscount(sourceFacts))
+    return decision(id, "UNVERIFIABLE", [], ["PARTIAL_BASKET_CONDITIONS_UNVERIFIED"]);
+  const facts = purchase.partialBasket
+    ? {
+        ...sourceFacts,
+        usageLimit: sourceFacts.usageLimit ?? 0,
+        perCustomerLimit: sourceFacts.perCustomerLimit ?? 0,
+        excludesSaleItems: sourceFacts.excludesSaleItems ?? false,
+      }
+    : sourceFacts;
   if (facts.unavailableAt !== null)
     return decision(id, "NOT_APPLICABLE", [], ["PROVIDER_UNAVAILABLE"]);
   const status = facts.providerStatus.trim().toUpperCase();
@@ -281,7 +339,7 @@ export function evaluatePurchaseDiscount(input: {
     ? ["OFFER_SUPPORT_UNKNOWN"]
     : [];
   function defer(reason: string): boolean {
-    if (!input.allowCheckoutValidation) return false;
+    if (!allowCheckoutValidation) return false;
     deferredReasons.push(reason);
     return true;
   }
@@ -322,7 +380,7 @@ export function evaluatePurchaseDiscount(input: {
       amount: string;
     } => "effective" in value && value.effective,
   );
-  if (thresholds.length) {
+  if (!purchase.partialBasket && thresholds.length) {
     const subtotal = purchase.currentMerchandiseSubtotal;
     if (
       !subtotal ||
@@ -369,9 +427,9 @@ export function evaluatePurchaseDiscount(input: {
         );
     }
   }
-  if (facts.minimumQuantity !== null) {
+  if (!purchase.partialBasket && facts.minimumQuantity !== null) {
     if (
-      input.allowCheckoutValidation &&
+      allowCheckoutValidation &&
       purchase.lines.every(({ quantity }) => quantity !== null) &&
       purchase.lines.reduce((total, line) => total + (line.quantity ?? 0), 0) <
         facts.minimumQuantity
@@ -399,7 +457,7 @@ export function evaluatePurchaseDiscount(input: {
     (facts.usageLimit === null ||
       facts.perCustomerLimit === null ||
       (facts.usageLimit > 0 && facts.usageCount === null) ||
-      (facts.provider !== "WOOCOMMERCE" && facts.usageLimit === 0)) &&
+      (facts.provider !== "WOOCOMMERCE" && facts.usageLimit === 0 && !purchase.partialBasket)) &&
     !defer("USAGE_LIMIT_UNOBSERVED")
   )
     return decision(id, "UNVERIFIABLE", [], ["USAGE_LIMIT_UNOBSERVED"]);
@@ -496,7 +554,7 @@ export function evaluatePurchaseDiscount(input: {
     classes !== null &&
     classes.length > 0 &&
     classes.every((value) => value === "ORDER" || value === "SHIPPING");
-  if (input.allowCheckoutValidation && !matched.length) {
+  if (allowCheckoutValidation && !matched.length) {
     const potentiallyEligible = lineResults.some(
       ({ target, exclusion }) =>
         (target !== "miss" || targetingIncomplete) && exclusion !== "excluded",
@@ -530,6 +588,8 @@ export function evaluatePurchaseDiscount(input: {
     );
   if (uncertain && !defer("TARGET_LINE_IDENTITY_UNKNOWN"))
     return decision(id, "UNVERIFIABLE", [], ["TARGET_LINE_IDENTITY_UNKNOWN"]);
+  if (purchase.partialBasket && !verifiedProductMinimumsMet(facts, purchase.currency, matched.map(({ line }) => line)))
+    return decision(id, "UNVERIFIABLE", [], ["PARTIAL_BASKET_MINIMUM_UNVERIFIED"]);
   if (nonLine) return supported([], ["SOURCE_SUPPORTED_NON_LINE_DISCOUNT"]);
   return supported(matched.map(({ line }) => line.lineKey));
 }

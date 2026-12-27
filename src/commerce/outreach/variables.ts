@@ -2,7 +2,7 @@ import { isShopWebsiteUrl } from "../../shop-website-url.js";
 import type { SendableOutreachOffer } from "./sendable-offer.js";
 import type { z } from "zod";
 import { SemanticKeySchema } from "./template-contracts.js";
-import type { InitialOutreachRenderInput } from "./template-contracts.js";
+import type { InitialOutreachRenderInput, SavedInitialOutreachRenderInput } from "./template-contracts.js";
 import type {
   TemplateUnavailableReason,
   RecoveryTemplateHeaderMediaRole,
@@ -89,6 +89,16 @@ export class PreparedVariableResolver {
       case "checkout.url":
         return i.variables.checkoutUrl;
       case "checkout.itemsSummary": {
+        const savedItems = i.evaluation.kind === "saved_basket"
+          ? i.evaluation.items
+          : i.variables.savedItems;
+        if (savedItems)
+          return boundedText(
+            formatCheckoutItemsSummary(savedItems, this.languageTag),
+            500,
+          );
+        if (i.evaluation.kind === "saved_basket")
+          throw new BindingUnavailable("BINDING_VALUE_UNAVAILABLE");
         const items = i.evaluation.lines.map((l) => ({
           title: l.currentProduct.title,
           quantity: l.quantity,
@@ -163,7 +173,7 @@ export class PreparedVariableResolver {
 }
 
 type VariableInput = Pick<
-  InitialOutreachRenderInput,
+  InitialOutreachRenderInput | SavedInitialOutreachRenderInput,
   | "evaluation"
   | "variables"
   | "headerMedia"

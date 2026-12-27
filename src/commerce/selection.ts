@@ -222,7 +222,7 @@ export const DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS =
 
 export const RecoveryReplyExecutionLimitsSchema = z.strictObject({
   modelSteps: z.number().int().min(1).max(64),
-  remoteCalls: z.number().int().min(1).max(64),
+  remoteCalls: z.number().int().positive().safe(),
   maxDeliveryParts: z
     .number()
     .int()

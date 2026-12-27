@@ -10,15 +10,17 @@ import { renderStoredComponentText } from "./component-render.js";
 import {
   InitialOutreachRenderInputSchema,
   InitialOutreachRenderResultSchema,
+  SavedInitialOutreachRenderInputSchema,
   type InitialOutreachRenderInput,
   type InitialOutreachRenderResult,
+  type SavedInitialOutreachRenderInput,
 } from "./template-contracts.js";
 import { selectRecoveryAssignment, purposeFor } from "./selection.js";
 import {
   prepareStoredComponents,
   prepareFrozenComponents,
 } from "./bindings.js";
-import { selectSendableOutreachOffer } from "./sendable-offer.js";
+import { selectSendableOutreachOffer, type SendableOutreachOffer } from "./sendable-offer.js";
 import { BindingUnavailable, PreparedVariableResolver } from "./variables.js";
 export function renderInitialOutreachPreview(
   raw: InitialOutreachRenderInput,
@@ -31,13 +33,32 @@ export function renderInitialOutreachPreview(
   }
   if (!parsed.success)
     return { kind: "refused", reasonCode: "INVALID_REQUEST" };
-  const input = parsed.data;
+  return renderApprovedInitialOutreach(
+    parsed.data,
+    selectSendableOutreachOffer(parsed.data.evaluation.offerDecision),
+  );
+}
+
+export function renderSavedInitialOutreachPreview(
+  raw: SavedInitialOutreachRenderInput,
+): InitialOutreachRenderResult {
+  const parsed = SavedInitialOutreachRenderInputSchema.safeParse(raw);
+  if (!parsed.success) return { kind: "refused", reasonCode: "INVALID_REQUEST" };
+  return renderApprovedInitialOutreach(parsed.data, {
+    presentation: "NO_OFFER",
+    members: [],
+  });
+}
+
+function renderApprovedInitialOutreach(
+  input: InitialOutreachRenderInput | SavedInitialOutreachRenderInput,
+  sendable: SendableOutreachOffer,
+): InitialOutreachRenderResult {
   const assetError = validatePreparedAssets(input);
   if (assetError) return { kind: "refused", reasonCode: assetError };
   let projection = input.preparedProjection;
   if (!projection)
     return { kind: "refused", reasonCode: "NO_APPROVED_ASSIGNMENT" };
-  const sendable = selectSendableOutreachOffer(input.evaluation.offerDecision);
   const offer = sendable.presentation;
   const purpose = purposeFor("INITIAL", offer);
   let image = projection.variant.metaRegistration?.componentsSnapshot.some(
@@ -116,7 +137,7 @@ export function renderInitialOutreachPreview(
 }
 
 type VariableInput = Pick<
-  InitialOutreachRenderInput,
+  InitialOutreachRenderInput | SavedInitialOutreachRenderInput,
   | "evaluation"
   | "variables"
   | "headerMedia"

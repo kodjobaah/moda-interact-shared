@@ -43,6 +43,97 @@ test("FIXED reads only authorized details, uses live subtotal, rechecks selected
   }
   assert.ok(OfferDecisionSchema.safeParse(r.offerDecision).success);
 });
+for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const) {
+  for (const whenMissing of ["PRODUCT_READ", "REVALIDATE"] as const) {
+    test(`${platform} keeps an independent product coupon when a different product fails ${whenMissing}`, async () => {
+      const i = fixture(platform);
+      i.policy = { mode: "FIXED", authorisedDiscountIds: ["offer-1", "basket-offer"] };
+      const first = i.checkout.lines[0]!;
+      const otherId = platform === "SHOPIFY" ? "gid://shopify/Product/2" : "2";
+      i.checkout.lines.push({ ...first, lineKey: "other", productId: otherId });
+      const coupon = details();
+      coupon.facts.provider = platform;
+      coupon.facts.minimumSubtotal = null;
+      coupon.facts.targeting.includedProductIds = [first.productId];
+      if (platform === "WOOCOMMERCE") coupon.facts.combination.discountClasses = null;
+      const basketCoupon = details("basket-offer");
+      basketCoupon.facts = {
+        ...coupon.facts,
+        minimumSubtotal: "1.00",
+        discountValue: "30",
+        targeting: { ...coupon.facts.targeting, kind: "ALL" },
+        combination: { ...coupon.facts.combination, discountClasses: ["ORDER"] },
+      };
+      let otherReads = 0;
+      const p = ports(i, (call) => {
+        if (call.name === "commerce_get_product") {
+          if (call.arguments.productId === otherId &&
+              (++otherReads > 1 || whenMissing === "PRODUCT_READ")) return { product: null };
+          return { product: product(i, call.arguments) };
+        }
+        assert.equal(call.name, "commerce_get_discount_details");
+        return { details: call.arguments.offerId === "offer-1" ? coupon : basketCoupon };
+      });
+      const r = await evaluateInitialOutreach(i, p.value);
+      assert.equal(r.kind, "ready");
+      if (r.kind !== "ready") return;
+      assert.equal(r.basketVerification?.verifiedProductCount, 1);
+      assert.equal(r.basketVerification?.failedLines[0]?.lineKey, "other");
+      assert.equal(r.offerDecision.kind, "CHECKOUT_DISCOUNT");
+      if (r.offerDecision.kind !== "CHECKOUT_DISCOUNT") return;
+      assert.deepEqual(r.offerDecision.group.offerIds, ["offer-1"]);
+      assert.deepEqual(r.offerDecision.members[0]?.eligibility.eligibleLineKeys, [first.lineKey]);
+      assert.ok(p.calls.some((call) => call.name === "commerce_get_discount_details" && call.arguments.offerId === "basket-offer"));
+    });
+  }
+}
+
+for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const) {
+  test(`${platform} stacks eligible coupons for verified products, using their subtotal to prove a minimum`, async () => {
+    const i = fixture(platform);
+    const first = i.checkout.lines[0]!;
+    const id = (n: number) => platform === "SHOPIFY" ? `gid://shopify/Product/${n}` : String(n);
+    i.checkout.lines.push(
+      { ...first, lineKey: "second", productId: id(2), quantity: 1 },
+      { ...first, lineKey: "unverified", productId: id(3) },
+    );
+    const offers = [
+      { id: "first", productId: id(1), minimum: null, value: "10" },
+      { id: "second", productId: id(2), minimum: "12.00", value: "9" },
+      { id: "minimum-unverified", productId: id(2), minimum: "13.00", value: "40" },
+    ];
+    i.policy = { mode: "FIXED", authorisedDiscountIds: offers.map((offer) => offer.id) };
+    const coupons = new Map(offers.map((entry) => {
+      const coupon = details(entry.id);
+      coupon.offer.code = entry.id.toUpperCase();
+      coupon.facts.provider = platform;
+      coupon.facts.targeting.includedProductIds = [entry.productId];
+      coupon.facts.minimumSubtotal = entry.minimum;
+      coupon.facts.discountValue = entry.value;
+      if (platform === "WOOCOMMERCE") {
+        coupon.facts.individualUse = false;
+        coupon.facts.combination.discountClasses = null;
+      }
+      return [entry.id, coupon] as const;
+    }));
+    const p = ports(i, (call) => {
+      if (call.name === "commerce_get_product")
+        return { product: call.arguments.productId === id(3) ? null : product(i, call.arguments) };
+      assert.equal(call.name, "commerce_get_discount_details");
+      return { details: coupons.get(call.arguments.offerId) };
+    });
+    const r = await evaluateInitialOutreach(i, p.value);
+    assert.equal(r.kind, "ready");
+    if (r.kind !== "ready") return;
+    assert.equal(r.offerDecision.kind, "CHECKOUT_DISCOUNT");
+    if (r.offerDecision.kind !== "CHECKOUT_DISCOUNT") return;
+    assert.deepEqual(r.offerDecision.group.offerIds, ["first", "second"]);
+    assert.deepEqual(r.offerDecision.members.map((member) => member.eligibility.eligibleLineKeys), [
+      [first.lineKey], ["second"],
+    ]);
+  });
+}
+
 test("FIXED no eligible offer succeeds, changed selected offer refuses", async () => {
   const i = fixture();
   i.policy = { mode: "FIXED", authorisedDiscountIds: ["offer-1"] };
@@ -125,7 +216,7 @@ for (const withCallIds of [false, true])
     let n = 0;
     p.value.modelInvoker = {
       async invoke(request, signal) {
-        assert.equal(signal, p.value.signal);
+        assert.equal(signal, p.calls[0]?.signal);
         assert.ok(
           !JSON.stringify(request.tools).includes(
             "ALTERNATIVE_PRODUCT_PROMOTION",

@@ -173,6 +173,18 @@ export const ToolActivitySchema = z.strictObject({
   durationMs: z.number().nonnegative().finite(),
   errorCode: RefusalReasonSchema.nullable(),
 });
+const BasketVerificationSchema = z.strictObject({
+  verifiedProductCount: z.number().int().min(0).max(100),
+  failedLines: z.array(z.strictObject({
+    lineKey: z.string().max(128),
+    reasonCode: RefusalReasonSchema,
+  })).min(1).max(100),
+  verifiedImages: z.array(CommerceProductSchema.pick({
+    productId: true,
+    variantId: true,
+    imageUrl: true,
+  })).max(100),
+});
 export const ReadyEvaluationSchema = z.strictObject({
   kind: z.literal("ready"),
   schemaVersion: z.literal(1),
@@ -199,6 +211,7 @@ export const ReadyEvaluationSchema = z.strictObject({
     currency: CurrencySchema,
   }),
   offerDecision: OfferDecisionSchema,
+  basketVerification: BasketVerificationSchema.optional(),
   toolActivity: z.array(ToolActivitySchema).max(10000),
 });
 export const InitialOutreachEvaluationResultSchema = z.discriminatedUnion(
@@ -213,6 +226,7 @@ export const InitialOutreachEvaluationResultSchema = z.discriminatedUnion(
       stage: StageSchema,
       reasonCode: RefusalReasonSchema,
       lineKey: z.string().max(128).nullable(),
+      basketVerification: BasketVerificationSchema.optional(),
       toolActivity: z.array(ToolActivitySchema).max(10000),
     }),
   ],

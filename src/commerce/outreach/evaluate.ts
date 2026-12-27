@@ -29,10 +29,12 @@ import {
 import {
   evaluatePurchaseDiscount,
   requiresCheckoutValidation,
+  type DiscountEvaluationPurchase,
   type ObservedDiscount,
 } from "./eligibility.js";
 import { decimalToMinorUnits } from "./money.js";
 import { selectInitialOutreachOffers } from "./combinations.js";
+import { readInitialOutreachProductBatches } from "./product-batches.js";
 import type {
   CommerceOfferSchema,
   CommerceDiscountDetailsSchema,
@@ -47,6 +49,15 @@ type Stage =
   | "REVALIDATE"
   | "COMPLETE";
 const bytes = (v: unknown) => Buffer.byteLength(JSON.stringify(v), "utf8");
+const ITEM_READ_FAILURES = new Set<RefusalReason>([
+  "PRODUCT_NOT_FOUND",
+  "PRODUCT_UNAVAILABLE",
+  "PRICE_UNAVAILABLE",
+  "CURRENT_FACTS_CHANGED",
+  "IDENTITY_MISMATCH",
+  "INVALID_RESULT",
+  "PROVIDER_UNAVAILABLE",
+]);
 const noOffer = (
   reasonCode: string,
   discoveryIncomplete = false,
@@ -127,6 +138,11 @@ export async function evaluateInitialOutreach(
       : "invalid";
   };
   const activity: ToolActivity[] = [];
+  let basketVerification: Extract<
+    InitialOutreachEvaluationResult,
+    { kind: "refused" }
+  >["basketVerification"];
+  let firstBasketFailure: { lineKey: string; error: unknown } | undefined;
   let stage: Stage = "INPUT",
     lineKey: string | null = null,
     steps = 0,
@@ -142,6 +158,7 @@ export async function evaluateInitialOutreach(
     stage,
     reasonCode,
     lineKey,
+    ...(basketVerification && ITEM_READ_FAILURES.has(reasonCode) ? { basketVerification } : {}),
     toolActivity: activity,
   });
   try {
@@ -168,6 +185,8 @@ export async function evaluateInitialOutreach(
   }
   const start = ports.now().getTime(),
     expires = start + input.limits.deadlineMs;
+  const deadline = new AbortController();
+  const signal = AbortSignal.any([ports.signal, deadline.signal]);
   function check() {
     if (ports.signal.aborted) throw new OutreachRefusal("CANCELLED");
     const now = ports.now().getTime();
@@ -175,13 +194,15 @@ export async function evaluateInitialOutreach(
     if (ports.signal.aborted) throw new OutreachRefusal("CANCELLED");
     if (!Number.isFinite(start) || !Number.isFinite(now))
       throw new OutreachRefusal("INVALID_RESULT");
-    if (now >= expires) throw new OutreachRefusal("DEADLINE");
+    if (now >= expires) deadline.abort();
+    if (deadline.signal.aborted) throw new OutreachRefusal("DEADLINE");
   }
   function log(
     reasonCode: string | null = null,
     toolName: string | null = null,
     durationMs = 0,
     sourceError?: unknown,
+    observedLine = lineKey,
   ) {
     try {
       ports.log(
@@ -190,7 +211,7 @@ export async function evaluateInitialOutreach(
           runId: input.runId,
           shopId: input.shopId,
           reasonCode,
-          lineKey,
+          lineKey: observedLine,
           toolName,
           durationMs,
         },
@@ -208,28 +229,32 @@ export async function evaluateInitialOutreach(
       return await Promise.race([
         Promise.resolve().then(run),
         new Promise<never>((_, reject) => {
-          abort = () => reject(new OutreachRefusal("CANCELLED"));
-          ports.signal.addEventListener("abort", abort, { once: true });
+          abort = () =>
+            reject(
+              new OutreachRefusal(ports.signal.aborted ? "CANCELLED" : "DEADLINE"),
+            );
+          signal.addEventListener("abort", abort, { once: true });
           timer = setTimeout(
-            () => reject(new OutreachRefusal("DEADLINE")),
+            () => deadline.abort(),
             Math.min(2147483647, Math.max(0, expires - ports.now().getTime())),
           );
         }),
       ]);
     } finally {
       if (timer) clearTimeout(timer);
-      if (abort) ports.signal.removeEventListener("abort", abort);
+      if (abort) signal.removeEventListener("abort", abort);
     }
   }
   async function attempt<T>(
     toolName: string,
     run: () => Promise<T>,
+    observedLine = lineKey,
   ): Promise<T> {
     check();
     if (bytes(activity) > 400000) throw new OutreachRefusal("RESULT_TOO_LARGE");
     if (calls >= input.limits.remoteCalls)
       throw new OutreachRefusal("BUDGET_EXHAUSTED");
-    calls++;
+    const callIndex = calls++;
     const began = ports.now().getTime();
     let errorCode: RefusalReason | null = null;
     let sourceError: unknown;
@@ -244,40 +269,45 @@ export async function evaluateInitialOutreach(
         : ports.now().getTime() >= expires
           ? "DEADLINE"
           : errorReason(e);
-      throw new OutreachRefusal(errorCode);
+      throw new OutreachRefusal(errorCode, undefined, { cause: e });
     } finally {
       const durationMs = Math.max(0, ports.now().getTime() - began);
-      activity.push({
+      activity[callIndex] = {
         toolName,
         modelStep: steps,
         attempt: 1,
         status: errorCode ? "ERROR" : "OK",
         durationMs,
         errorCode,
-      });
-      log(errorCode, toolName, durationMs, sourceError);
+      };
+      log(errorCode, toolName, durationMs, sourceError, observedLine);
     }
   }
   async function tool<N extends InitialOutreachToolCall["name"]>(
     name: N,
     args: z.infer<(typeof CommerceToolInputs)[N]>,
+    observedLine = lineKey,
   ): Promise<z.infer<(typeof CommerceToolOutputs)[N]>> {
     const arguments_ = CommerceToolInputs[name].parse(args);
-    return attempt(name, async () => {
-      const value = await ports.callTool({
-        name,
-        arguments: arguments_,
-        runId: input.runId,
-        shopId: input.shopId,
-        platform: input.platform,
-        signal: ports.signal,
-      } as InitialOutreachToolCall);
-      if (bytes(value) > 32768) throw new OutreachRefusal("RESULT_TOO_LARGE");
-      const parsed = CommerceToolOutputs[name].parse(value);
-      if ("outcome" in parsed)
-        throw new OutreachRefusal("PROVIDER_UNAVAILABLE", parsed.reasonCode);
-      return parsed as z.infer<(typeof CommerceToolOutputs)[N]>;
-    });
+    return attempt(
+      name,
+      async () => {
+        const value = await ports.callTool({
+          name,
+          arguments: arguments_,
+          runId: input.runId,
+          shopId: input.shopId,
+          platform: input.platform,
+          signal,
+        } as InitialOutreachToolCall);
+        if (bytes(value) > 32768) throw new OutreachRefusal("RESULT_TOO_LARGE");
+        const parsed = CommerceToolOutputs[name].parse(value);
+        if ("outcome" in parsed)
+          throw new OutreachRefusal("PROVIDER_UNAVAILABLE", parsed.reasonCode);
+        return parsed as z.infer<(typeof CommerceToolOutputs)[N]>;
+      },
+      observedLine,
+    );
   }
   const distinct = input.checkout.lines.filter(
     (l, index, all) =>
@@ -285,45 +315,92 @@ export async function evaluateInitialOutreach(
   );
   async function readProducts(
     revalidation = false,
+    previous?: ReadonlyMap<string, CommerceProduct>,
   ): Promise<Map<string, CommerceProduct>> {
-    const products = new Map<string, CommerceProduct>();
-    for (const l of distinct) {
-      lineKey = l.lineKey;
-      const { product } = await tool("commerce_get_product", {
-        productId: l.productId,
-        variantId: l.variantId,
-      });
-      if (!product)
-        throw new OutreachRefusal(
-          revalidation ? "CURRENT_FACTS_CHANGED" : "PRODUCT_NOT_FOUND",
-        );
-      if (
-        product.productId !== l.productId ||
-        product.variantId !== l.variantId
-      )
-        throw new OutreachRefusal("IDENTITY_MISMATCH");
-      const at = Date.parse(product.observedAt);
-      if (at < start || at > ports.now().getTime())
-        throw new OutreachRefusal("INVALID_RESULT");
-      if (product.available !== true && !revalidation)
-        throw new OutreachRefusal("PRODUCT_UNAVAILABLE");
-      products.set(productKey(l), product);
+    const products = await readInitialOutreachProductBatches(
+      previous ? distinct.filter((line) => previous.has(productKey(line))) : distinct,
+      async (line) => {
+        try {
+          const { product } = await tool(
+            "commerce_get_product",
+            { productId: line.productId, variantId: line.variantId },
+            line.lineKey,
+          );
+          if (!product)
+            throw new OutreachRefusal(
+              revalidation ? "CURRENT_FACTS_CHANGED" : "PRODUCT_NOT_FOUND",
+            );
+          if (
+            product.productId !== line.productId ||
+            product.variantId !== line.variantId
+          )
+            throw new OutreachRefusal("IDENTITY_MISMATCH");
+          const at = Date.parse(product.observedAt);
+          if (at < start || at > ports.now().getTime())
+            throw new OutreachRefusal("INVALID_RESULT");
+          if (product.available !== true && !revalidation)
+            throw new OutreachRefusal("PRODUCT_UNAVAILABLE");
+          if (product.unitPrice === null && !revalidation)
+            throw new OutreachRefusal("PRICE_UNAVAILABLE");
+          const original = previous?.get(productKey(line));
+          if (original && currentFacts(original) !== currentFacts(product))
+            throw new OutreachRefusal("CURRENT_FACTS_CHANGED");
+          return { kind: "read" as const, key: productKey(line), product };
+        } catch (error) {
+          const reasonCode = errorReason(error);
+          if (!ITEM_READ_FAILURES.has(reasonCode)) throw error;
+          return { kind: "failed" as const, lineKey: line.lineKey, reasonCode, error };
+        }
+      },
+      (line) => {
+        lineKey = line.lineKey;
+      },
+    );
+    const available = products.filter((outcome) => outcome.kind === "read");
+    const failures = products.filter((outcome) => outcome.kind === "failed");
+    firstBasketFailure ??= failures[0];
+    if (firstBasketFailure) {
+      basketVerification = {
+        verifiedProductCount: available.length,
+        failedLines: [
+          ...(basketVerification?.failedLines ?? []),
+          ...failures.map(({ lineKey, reasonCode }) => ({ lineKey, reasonCode })),
+        ],
+        verifiedImages: available.flatMap(({ product: { productId, variantId, imageUrl } }) =>
+          imageUrl ? [{ productId, variantId, imageUrl }] : [],
+        ),
+      };
     }
-    lineKey = null;
-    return products;
+    if (!available.length) refusePartialBasket();
+    return new Map(available.map(({ key, product }) => [key, product]));
   }
+  function refusePartialBasket(): never {
+    if (!firstBasketFailure) throw new OutreachRefusal("INVALID_RESULT");
+    lineKey = firstBasketFailure.lineKey;
+    throw firstBasketFailure.error;
+  }
+  const reconcileVerified = (products: Map<string, CommerceProduct>) =>
+    reconcileLines({
+      ...input,
+      checkout: {
+        ...input.checkout,
+        lines: input.checkout.lines.filter((line) => products.has(productKey(line))),
+      },
+    }, products);
   try {
     check();
     log();
     stage = "PRODUCT_READ";
     const products = await readProducts();
+    if (basketVerification && input.policy.mode === "NONE") refusePartialBasket();
     stage = "RECONCILE";
     log();
-    const reconciled = reconcileLines(input, products);
+    let reconciled = reconcileVerified(products);
     stage = "OFFER_SELECT";
     log();
-    const purchase = {
+    let purchase: DiscountEvaluationPurchase = {
       provider: input.platform,
+      partialBasket: Boolean(basketVerification),
       mode: input.policy.mode,
       authorisedDiscountIds: input.policy.authorisedDiscountIds,
       currency: input.checkout.currency,
@@ -355,6 +432,7 @@ export async function evaluateInitialOutreach(
               })()
             : null,
         quantity: l.quantity,
+        unitPrice: l.currentProduct.unitPrice,
       })),
     };
     const observed = new Map<string, ObservedDiscount>(),
@@ -474,7 +552,7 @@ export async function evaluateInitialOutreach(
                 ],
                 maxOutputTokens: input.limits.outputTokens - tokens,
               },
-              ports.signal,
+              signal,
             ),
           ),
         );
@@ -623,6 +701,14 @@ export async function evaluateInitialOutreach(
       ids: readonly string[],
       discoveryIncomplete: boolean,
     ): OfferDecision {
+      if (purchase.partialBasket && ids.length) {
+        const eligible = (id: string) => {
+          const eligibility = observed.get(id)?.eligibility;
+          return eligibility?.verdict === "SUPPORTED" && eligibility.eligibleLineKeys.length > 0;
+        };
+        const verified = ids.filter(eligible);
+        ids = [...new Set([...verified, ...[...observed.keys()].filter(eligible)])];
+      }
       if (!ids.length)
         return noOffer(
           input.policy.mode === "FIXED" &&
@@ -727,10 +813,34 @@ export async function evaluateInitialOutreach(
     }
     stage = "REVALIDATE";
     log();
-    const rechecked = await readProducts(true);
-    for (const [key, p] of products)
-      if (currentFacts(p) !== currentFacts(rechecked.get(key)!))
-        throw new OutreachRefusal("CURRENT_FACTS_CHANGED");
+    const rechecked = await readProducts(true, products);
+    if (rechecked.size !== products.size) {
+      reconciled = reconcileVerified(rechecked);
+      const liveKeys = new Set(reconciled.lines.map((line) => line.lineKey));
+      purchase = {
+        ...purchase,
+        partialBasket: true,
+        currentMerchandiseSubtotal: reconciled.currentMerchandiseSubtotal,
+        lines: purchase.lines.filter((line) => liveKeys.has(line.lineKey)),
+      };
+      for (const [id, candidate] of observed)
+        observed.set(id, {
+          ...candidate,
+          eligibility: evaluatePurchaseDiscount({
+            purchase,
+            offerFromOptions: candidate.offer,
+            details: candidate.details,
+            evaluatedAt: ports.now(),
+          }),
+        });
+      if (decision.kind === "CHECKOUT_DISCOUNT")
+        decision = choose(
+          [...new Set([...decision.group.offerIds, ...observed.keys()])],
+          decision.discoveryIncomplete,
+        );
+    }
+    if (basketVerification && decision.kind !== "CHECKOUT_DISCOUNT")
+      refusePartialBasket();
     if (decision.kind === "CHECKOUT_DISCOUNT")
       for (const m of decision.members) {
         const old = observed.get(m.offerId)!;
@@ -756,6 +866,7 @@ export async function evaluateInitialOutreach(
       evaluatedAt: ports.now().toISOString(),
       ...reconciled,
       offerDecision: decision,
+      ...(basketVerification ? { basketVerification } : {}),
       toolActivity: activity,
     };
     if (bytes(result) > 524288) throw new OutreachRefusal("RESULT_TOO_LARGE");

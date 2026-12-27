@@ -10,7 +10,7 @@ import {
 } from "./contracts.js";
 import { fixture, product, ports, at } from "./test-fixtures.js";
 import { fingerprintInitialOutreachBasket } from "./reconcile.js";
-test("NONE exact sequential two-pass reads, duplicate reuse and original quantities/order", async () => {
+test("NONE exact two-pass reads, duplicate reuse and original quantities/order", async () => {
   const i = fixture();
   i.checkout.lines.push(
     { ...i.checkout.lines[0]!, lineKey: "duplicate", quantity: 3 },
@@ -34,7 +34,7 @@ test("NONE exact sequential two-pass reads, duplicate reuse and original quantit
     ].map((l) => ({ productId: l!.productId, variantId: null })),
   );
   assert.ok(
-    p.calls.every((c) => c.signal === p.value.signal && c.shopId === i.shopId),
+    p.calls.every((c) => c.signal === p.calls[0]?.signal && c.shopId === i.shopId),
   );
   assert.equal(p.modelCalls, 0);
   assert.deepEqual(
@@ -100,6 +100,70 @@ for (const [reason, override] of [
     assert.equal(r.kind, "refused");
     if (r.kind === "refused") assert.equal(r.reasonCode, reason);
   });
+for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const) {
+  test(`${platform} reads 50 product variants in bounded groups in both passes`, async () => {
+    const i = fixture(platform);
+    i.limits.remoteCalls = 100;
+    const originalLine = i.checkout.lines[0]!;
+    i.checkout.lines = Array.from({ length: 50 }, (_, index) => {
+      const id = index + 1;
+      return {
+        ...originalLine,
+        lineKey: `line-${id}`,
+        productId: platform === "SHOPIFY" ? `gid://shopify/Product/${id}` : String(id),
+        variantId: platform === "SHOPIFY"
+          ? `gid://shopify/ProductVariant/${id + 100}`
+          : String(id + 100),
+      };
+    });
+    let activeReads = 0;
+    let peakReads = 0;
+    const p = ports(i, async (call) => {
+      assert.equal(call.name, "commerce_get_product");
+      peakReads = Math.max(peakReads, ++activeReads);
+      await Promise.resolve();
+      activeReads--;
+      return { product: product(i, call.arguments) };
+    });
+    const result = await evaluateInitialOutreach(i, p.value);
+    assert.equal(result.kind, "ready");
+    if (result.kind !== "ready") return;
+    assert.equal(peakReads, 4);
+    assert.equal(p.modelCalls, 0);
+    assert.equal(result.toolActivity.length, 100);
+    const identities = i.checkout.lines.map(({ productId, variantId }) => ({ productId, variantId }));
+    assert.deepEqual(p.calls.map((call) => call.arguments), [...identities, ...identities]);
+    assert.deepEqual(result.lines.map((line) => line.lineKey), i.checkout.lines.map((line) => line.lineKey));
+  });
+}
+
+test("an unavailable item is recorded and other product reads continue", async () => {
+  const i = fixture();
+  i.checkout.lines = Array.from({ length: 5 }, (_, index) => ({
+    ...i.checkout.lines[0]!,
+    lineKey: `line-${index + 1}`,
+    productId: `gid://shopify/Product/${index + 1}`,
+  }));
+  const p = ports(i, async (call, index) => {
+    assert.equal(call.name, "commerce_get_product");
+    if (index === 2) throw Object.assign(new Error("shop unavailable"), { code: "UNAVAILABLE" });
+    await Promise.resolve();
+    return { product: product(i, call.arguments) };
+  });
+  const result = await evaluateInitialOutreach(i, p.value);
+  assert.equal(result.kind, "refused");
+  if (result.kind !== "refused") return;
+  assert.equal(result.lineKey, "line-2");
+  assert.equal(result.reasonCode, "PROVIDER_UNAVAILABLE");
+  assert.equal(p.calls.length, 5);
+  assert.deepEqual(result.toolActivity.map((entry) => entry.status), ["OK", "ERROR", "OK", "OK", "OK"]);
+  assert.deepEqual(result.basketVerification, {
+    verifiedProductCount: 4,
+    failedLines: [{ lineKey: "line-2", reasonCode: "PROVIDER_UNAVAILABLE" }],
+    verifiedImages: [],
+  });
+});
+
 test("WooCommerce checkout uses reported amounts regardless of live currency metadata", async () => {
   const i = fixture("WOOCOMMERCE");
   const p = ports(i, (_, read) => ({
@@ -338,7 +402,9 @@ for (const boundary of [
     assert.equal(p.calls.length, 2);
     assert.equal(p.modelCalls, 0);
     assert.equal(r.toolActivity.length, 2);
-    assert.ok(p.calls.every((call) => call.signal === p.value.signal));
+    const readSignal = p.calls[0]!.signal;
+    assert.ok(p.calls.every((call) => call.signal === readSignal));
+    assert.equal(readSignal.aborted, boundary !== "just before expiry");
   });
 }
 

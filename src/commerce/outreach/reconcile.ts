@@ -50,8 +50,9 @@ export class OutreachRefusal extends Error {
   constructor(
     readonly code: import("./contracts.js").RefusalReason,
     message: string = code,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
   }
 }
 export function reconcileLines(

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { evaluateInitialOutreach } from "./evaluate.js";
-import { renderInitialOutreachPreview } from "./render.js";
+import { renderInitialOutreachPreview, renderSavedInitialOutreachPreview } from "./render.js";
 import {
   InitialOutreachRenderInputSchema,
   InitialOutreachRenderResultSchema,
@@ -74,6 +74,24 @@ test("frozen provider parameter/body/button/provenance golden", async () => {
   assert.equal(r.headerPreview, null);
   assert.ok(InitialOutreachRenderResultSchema.safeParse(r).success);
 });
+test("a saved basket uses the approved no-offer renderer without current product facts", async () => {
+  const result = renderSavedInitialOutreachPreview({
+    ...(await input()),
+    evaluation: {
+      kind: "saved_basket",
+      shopId: "shop-1",
+      items: [
+        { title: "Saved hat", quantity: 1, variantTitle: "Red" },
+        { title: "Saved shirt", quantity: 2, variantTitle: null },
+      ],
+    },
+  });
+  assert.equal(result.kind, "ready");
+  if (result.kind !== "ready") return;
+  assert.equal(result.purpose, "INITIAL_NO_OFFER");
+  assert.match(result.renderedText, /1 × Saved hat \(Red\) and 2 × Saved shirt/);
+});
+
 test("approved TEXT fallback when IMAGE has no READY media", async () => {
   const i = await input(),
     fallback = structuredClone(i.preparedProjection!);
