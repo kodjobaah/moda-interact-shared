@@ -37,7 +37,7 @@ const TERMINAL_REPAIR_INSTRUCTIONS = {
     "Select exact product and variant pairs from current tool results. Use the verified subset relevant to the question and leave out unverified selections.",
 } as const;
 
-const FORCED_FINAL_RESPONSE_ENVELOPE_INSTRUCTION = `Return every required finalResponse envelope field. For ANSWER, referralReason must be JSON null, not the string "null", "NONE", an empty string or an omitted field. For REFER_TO_STORE, referralReason must be exactly one allowed reason: ${ReferralReasonSchema.options.join(", ")}; evidenceIds must be [] and details must be {}. Preserve mandatory referral decisions. Never invent a reason or substitute another value for JSON null.`;
+const FINAL_RESPONSE_ENVELOPE_INSTRUCTION = `When calling finalResponse, supply all seven fields: answerKind, replyText, referralReason, detectedLanguageTag, detectedLanguageConfidence, evidenceIds, and details. Put the shopper-facing answer in replyText. Set both language fields to JSON null when no language was detected. Use [] when there are no evidence IDs and include only relevant details. For ANSWER, use JSON null for referralReason. For REFER_TO_STORE, use one of ${ReferralReasonSchema.options.join(", ")} for referralReason, [] for evidenceIds, and {} for details. Preserve mandatory referral decisions.`;
 
 export function invokeModelNode(execution: CommerceTurnGraphExecution) {
   return async (state: CommerceTurnGraphStateValue) => {
@@ -131,7 +131,7 @@ export function invokeModelNode(execution: CommerceTurnGraphExecution) {
                   ? [
                       ...execution.prepared.instructions,
                       ...selectionInstruction,
-                      FORCED_FINAL_RESPONSE_ENVELOPE_INSTRUCTION,
+                      FINAL_RESPONSE_ENVELOPE_INSTRUCTION,
                       ...(state.schemaRepairIssues?.length
                         ? [
                             `Your previous finalResponse failed schema validation at: ${state.schemaRepairIssues.join(", ")}. Return a corrected finalResponse matching the pinned schema. replyText must be a nonempty string in the effective conversation language. Use exactly one product selection mode: recommendations OR details OR options. For stock, restock dates, attributes and descriptions use productDetailSelections; do not also populate recommendations. Omit unused optional selection fields. Reuse current verified tool results and exact product selections. Preserve mandatory referral reasons. Do not invent facts or make provider calls.`,
@@ -143,6 +143,7 @@ export function invokeModelNode(execution: CommerceTurnGraphExecution) {
                   : [
                       ...execution.prepared.instructions,
                       ...selectionInstruction,
+                      FINAL_RESPONSE_ENVELOPE_INSTRUCTION,
                     ],
               context: {
                 trustedRecovery: execution.input.context,

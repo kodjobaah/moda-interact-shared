@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { OpenRouterError } from "@langchain/openrouter";
 
+import { EMPTY_RESPONSE_CONTRACT, finalResponseToolSchema } from "../response.js";
 import type { ModelRequest } from "../runner/index.js";
 import { createOpenRouterInvoker } from "./openrouter-model-client.internal.js";
 
@@ -142,6 +143,35 @@ test("runtime request controls Tools, token limit, automatic tool choice and ser
       contentKind: "missing",
     },
   });
+});
+
+test("OpenRouter receives the complete finalResponse envelope without its host-only branches", async () => {
+  const { invoke, captured } = harness();
+  const inputSchema = finalResponseToolSchema(EMPTY_RESPONSE_CONTRACT);
+  const tool = {
+    name: "finalResponse",
+    description: "Answer the shopper.",
+    inputSchema,
+  };
+  const original = structuredClone(inputSchema);
+  const ordinaryTool = { ...tool, name: "read_product" };
+
+  await invoke(
+    { ...request, tools: [ordinaryTool, tool] },
+    new AbortController().signal,
+  );
+
+  const [ordinary, final] = captured.tools.map(
+    (entry: { function: { parameters: unknown; strict: boolean } }) =>
+      entry.function,
+  );
+  assert.deepEqual(ordinary.parameters, original);
+  assert.equal(final.strict, true);
+  assert.deepEqual(final.parameters.required, original.required);
+  assert.deepEqual(final.parameters.properties, original.properties);
+  assert.equal(final.parameters.additionalProperties, false);
+  assert.equal(Object.hasOwn(final.parameters, "allOf"), false);
+  assert.deepEqual(inputSchema, original);
 });
 
 test("OpenRouter adapter preserves natural response text and typed text blocks", async () => {
