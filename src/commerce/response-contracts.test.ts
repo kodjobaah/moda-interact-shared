@@ -136,7 +136,8 @@ test("provider-facing final tool exposes pinned selections without making them m
   );
   assert.ok(
     PLATFORM_INSTRUCTIONS.some((text) =>
-      text.includes("Do not supply only replyText or empty details"),
+      text.includes("Include an exact structured selection for every product you present") &&
+      text.includes("exact productId and variantId values from authorized tool results"),
     ),
   );
 });

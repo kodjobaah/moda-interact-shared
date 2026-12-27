@@ -9,6 +9,7 @@ import {
 } from "../primitives.js";
 import { CommerceEnvironmentSchema } from "../model/index.js";
 import { InitialOutreachCheckoutOfferSetSchema } from "../outreach-checkout-offer-set.js";
+import { RecoveryReplyOfferSchema } from "../presentation/recovery-reply-fallback.js";
 import type { CommerceModelInvoker } from "../runner/types.js";
 export const hostId = z.string().trim().min(1).max(191);
 const positive = z.number().int().positive().safe();
@@ -157,6 +158,7 @@ export const OfferDecisionSchema = z.discriminatedUnion("kind", [
           code: z.string().max(100).nullable(),
           description: z.string().min(1).max(200),
           eligibility: EligibilitySchema,
+          replyOffer: RecoveryReplyOfferSchema.optional(),
         }),
       )
       .min(1)

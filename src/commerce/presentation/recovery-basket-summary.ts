@@ -91,6 +91,7 @@ export function formatCheckoutItemsSummary(
 export function formatWholeCheckoutItemsSummary(
   lineItems: unknown,
   languageTag: string,
+  compactWhenTooLong = false,
 ): string | null {
   if (
     !Array.isArray(lineItems) ||
@@ -111,5 +112,6 @@ export function formatWholeCheckoutItemsSummary(
     .map((item) => `${numbers.format(item!.quantity)} × ${item!.title}`)
     .join("\n");
   // Leave space for the localized reply, wrapper and checkout links.
-  return summary.length <= 3000 ? summary : null;
+  if (summary.length <= 3000) return summary;
+  return compactWhenTooLong ? formatCheckoutItemsSummary(lineItems, languageTag) : null;
 }

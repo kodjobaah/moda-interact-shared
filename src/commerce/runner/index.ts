@@ -195,3 +195,10 @@ function safeFailureDuration(
     return 0;
   }
 }
+export {
+  isStableLanguageSignal,
+  requestedReplyLanguage,
+  resolveShopperReplyLanguage,
+  resolvedShopperLanguageInstruction,
+  SHOPPER_LANGUAGE_TOOL,
+} from "./reply-language.js";

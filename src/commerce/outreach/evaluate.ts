@@ -35,6 +35,7 @@ import {
 import { decimalToMinorUnits } from "./money.js";
 import { selectInitialOutreachOffers } from "./combinations.js";
 import { readInitialOutreachProductBatches } from "./product-batches.js";
+import { recoveryReplyOfferFromFacts } from "../presentation/recovery-reply-fallback.js";
 import type {
   CommerceOfferSchema,
   CommerceDiscountDetailsSchema,
@@ -737,6 +738,16 @@ export async function evaluateInitialOutreach(
           method: o.offer.method,
           code: o.offer.method === "CODE" ? o.offer.code : null,
           description: o.offer.title,
+          replyOffer: recoveryReplyOfferFromFacts({
+            code: o.offer.method === "CODE" ? o.offer.code : null,
+            description: o.offer.title,
+            endsAt: o.offer.endsAt,
+            facts: o.details.facts,
+            hasVerifiedEligibility: o.eligibility.verdict === "SUPPORTED",
+            items: reconciled.lines
+              .filter((line) => o.eligibility.eligibleLineKeys.includes(line.lineKey))
+              .map((line) => line.currentProduct.title),
+          }),
           eligibility: {
             ...o.eligibility,
             eligibleLineKeys: [...o.eligibility.eligibleLineKeys],

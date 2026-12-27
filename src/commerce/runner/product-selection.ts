@@ -3,6 +3,7 @@ import {
   readCommerceObservedShippingSelections,
 } from "../recommendation-selection.js";
 import type { CommerceResponseContract } from "../response.js";
+import { CommerceToolOutputs } from "../schemas.js";
 import type { CommerceRuntimeMessage } from "./graph/state.js";
 
 export const PRODUCT_SELECTION_FIELDS = [
@@ -36,6 +37,52 @@ export function productSelectionFields(contract: CommerceResponseContract) {
     Object.hasOwn(properties, key),
   );
 }
+
+/** Recover an omitted reference only when current-turn product reads identify one exact pair. */
+export function singleObservedProductDetail(
+  messages: readonly CommerceRuntimeMessage[],
+) {
+  const pairs = new Map<
+    string,
+    { productId: string; variantId: string | null }
+  >();
+  let detailReadSucceeded = false;
+  for (const message of messages) {
+    const result = message.result as { status?: string; data?: unknown } | null;
+    if (result?.status !== "OK") continue;
+    if (
+      message.tool === "commerce_find_similar_products" ||
+      message.tool === "commerce_find_qualifying_products" ||
+      message.tool === "commerce_get_shipping_information"
+    )
+      return null;
+    if (message.tool === "commerce_get_product") {
+      const parsed = CommerceToolOutputs.commerce_get_product.safeParse(
+        result.data,
+      );
+      if (!parsed.success) return null;
+      const product = parsed.data.product;
+      if (!product) continue;
+      const { productId, variantId } = product;
+      pairs.set(JSON.stringify([productId, variantId]), { productId, variantId });
+      detailReadSucceeded = true;
+    } else if (message.tool === "commerce_search_products") {
+      const parsed = CommerceToolOutputs.commerce_search_products.safeParse(
+        result.data,
+      );
+      if (!parsed.success || parsed.data.truncated || parsed.data.cursor !== null)
+        return null;
+      for (const { productId, variantId } of parsed.data.products)
+        pairs.set(JSON.stringify([productId, variantId]), {
+          productId,
+          variantId,
+        });
+    }
+    if (pairs.size > 1) return null;
+  }
+  return detailReadSucceeded ? pairs.values().next().value ?? null : null;
+}
+
 /** Preserve the pinned contract; add a current-turn ANSWER constraint, never fabricated selections. */
 export function productSelectionConstraint(
   contract: CommerceResponseContract,

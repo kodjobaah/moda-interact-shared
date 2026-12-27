@@ -565,15 +565,31 @@ export function createOpenRouterInvoker(
           throw unavailable(diagnostic, error);
         }
 
-        const tools = request.tools.map((tool) => ({
-          type: "function",
-          function: {
-            name: tool.name,
-            description: tool.description,
-            parameters: tool.inputSchema,
-            strict: true,
-          },
-        }));
+        const tools = request.tools.map((tool) => {
+          let parameters = tool.inputSchema;
+          if (
+            tool.name === "finalResponse" &&
+            parameters &&
+            typeof parameters === "object" &&
+            !Array.isArray(parameters) &&
+            Object.hasOwn(parameters, "allOf")
+          ) {
+            // Providers need the complete envelope at the root. The runner
+            // enforces its branch and observation constraints after generation.
+            const { allOf: _hostConstraints, ...envelope } =
+              parameters as Record<string, unknown>;
+            parameters = envelope;
+          }
+          return {
+            type: "function",
+            function: {
+              name: tool.name,
+              description: tool.description,
+              parameters,
+              strict: true,
+            },
+          };
+        });
 
         let bound: BoundChatModel;
         try {

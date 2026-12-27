@@ -3277,6 +3277,75 @@ test("native cached product results use the new requesting ID without another pr
   );
   assertCurrentTurnTransportObservations(rows, f.requests[2]!.messages);
 });
+
+for (const platform of ["SHOPIFY", "WOOCOMMERCE"] as const)
+  test(`a valid reply retains its answer when only the verified product reference is missing for ${platform}`, async () => {
+    const pair =
+      platform === "SHOPIFY"
+        ? {
+            productId: "gid://shopify/Product/22",
+            variantId: "gid://shopify/ProductVariant/23",
+          }
+        : { productId: "22", variantId: null };
+    const f = productResultFixture("commerce_get_product", {
+      ...optionBoundaryProduct(),
+      title: "Shoes",
+      ...pair,
+    });
+    f.input.platform = platform;
+    f.input.toolProtocol = "native";
+    f.input.manifest.responseContract.detailsSchema = {
+      type: "object",
+      properties: {
+        productDetailSelections: {
+          type: "array",
+          maxItems: 3,
+          items: {
+            type: "object",
+            properties: {
+              productId: { type: "string", maxLength: 128 },
+              variantId: { type: ["string", "null"], maxLength: 128 },
+            },
+            required: ["productId", "variantId"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    };
+    f.input.manifest.responseContractHash = digest(
+      responseContractCanonicalJson(f.input.manifest.responseContract),
+    );
+    const answer = {
+      ...exampleFinal,
+      answerKind: "ANSWER",
+      referralReason: null,
+      replyText: "The store does not list sizes for these shoes.",
+      details: {},
+    };
+    let step = 0;
+    const steps = [
+      nativeStep(call("commerce_get_product"), "shoes-lookup"),
+      platform === "WOOCOMMERCE"
+        ? { calls: [], text: answer.replyText, outputTokens: 60 }
+        : nativeStep(final(answer), "answer-without-reference"),
+    ];
+    f.input.dependencies.model.invoke = async (request) => {
+      f.requests.push(request);
+      assert.ok(step < steps.length, "A second finalization is unnecessary");
+      return steps[step++]!;
+    };
+    const result = await runCommerceTurn(f.input);
+    assert.ok(result.ok, JSON.stringify(result));
+    assert.deepEqual(result.result, {
+      ...answer,
+      details: { productDetailSelections: [pair] },
+    });
+    assert.equal(f.requests.length, 2);
+    assert.equal(result.usage.remoteCalls, 1);
+  });
+
 test("native budget reservation closes every unexecuted call in a batch with feedback, never fabricated facts", async () => {
   const f = productResultFixture(
     "commerce_get_product",
