@@ -39,14 +39,15 @@ test("public detail selection is bounded, exact and strict", () => {
     false,
   );
 });
-test("canonical verifier refuses mixed selections without precedence", () => {
-  assert.deepEqual(
-    verifyCommerceAnswerPresentationSelection({
-      productOptionSelections: [pair],
-      productDetailSelections: [pair],
-    }),
-    { kind: "limitation", reason: "INVALID_SELECTION" },
-  );
+test("canonical verifier keeps both fact and option selections", () => {
+  const selection = {
+    productOptionSelections: [pair],
+    productDetailSelections: [pair],
+  };
+  assert.deepEqual(verifyCommerceAnswerPresentationSelection(selection), {
+    kind: "verified",
+    selection,
+  });
   assert.deepEqual(
     verifyCommerceAnswerPresentationSelection({
       productDetailSelections: [pair, pair],

@@ -8,7 +8,11 @@ import {
   type CommonRecoveryLayoutReference,
 } from "./common-recovery-layout.js";
 import type { ConversationMediaDeliveryPlan } from "./brand-image.js";
-import { DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS } from "../selection.js";
+import {
+  DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
+  DEFAULT_RECOVERY_REPLY_LAYOUTS,
+  type RecoveryReplyLayouts,
+} from "../selection.js";
 import type { RecoveryMultipartDeliveryPart } from "./recovery-multipart.js";
 import type {
   PreparedWrapper,
@@ -229,12 +233,14 @@ export function composePublishedRecoveryReplyAnswer(input: {
   verified: CommerceWhatsAppPreviewInput["presentation"];
   context: VerifiedWrapperContext;
   digest: PresentationDigest;
+  layouts?: RecoveryReplyLayouts;
 }) {
   const { context } = input;
   return composeCommerceWhatsAppPreview({
     responseStyle: "AGENT",
     envelope: input.envelope,
     presentation: input.verified,
+    recoveryLayouts: input.layouts ?? DEFAULT_RECOVERY_REPLY_LAYOUTS,
     ...(context.conversationLanguageTag
       ? { locale: context.conversationLanguageTag }
       : {}),
