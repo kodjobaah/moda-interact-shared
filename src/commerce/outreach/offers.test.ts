@@ -277,6 +277,79 @@ for (const withCallIds of [false, true])
       ],
     );
   });
+for (const remoteCalls of [16, 7]) {
+  test(`WooCommerce offer discovery handles five detail calls with a budget of ${remoteCalls}`, async () => {
+    const input = fixture("WOOCOMMERCE");
+    input.policy.mode = "AI_BEST_APPLICABLE";
+    input.limits.remoteCalls = remoteCalls;
+    const offerIds = ["offer-1", "offer-2", "offer-3", "offer-4", "offer-5"];
+    const selectedId = "offer-5";
+    const discounts = new Map(offerIds.map((id) => {
+      const discount = details(id);
+      discount.offer.code = id.toUpperCase();
+      discount.facts.provider = input.platform;
+      discount.facts.targeting.includedProductIds = [input.checkout.lines[0]!.productId];
+      discount.facts.individualUse = false;
+      discount.facts.combination.discountClasses = null;
+      return [id, discount] as const;
+    }));
+    const p = ports(input, (call) => {
+      if (call.name === "commerce_get_product")
+        return { product: product(input) };
+      if (call.name === "commerce_get_discount_options")
+        return {
+          mode: input.policy.mode,
+          offers: [...discounts.values()].map(({ offer }) => offer),
+          cursor: null,
+          truncated: false,
+        };
+      return { details: discounts.get(call.arguments.offerId) };
+    });
+    let step = 0;
+    p.value.modelInvoker = {
+      async invoke(request) {
+        step++;
+        if (step === 1)
+          return {
+            outputTokens: 10,
+            calls: [{ name: "commerce_get_discount_options", arguments: {} }],
+          };
+        if (step === 2)
+          return {
+            outputTokens: 10,
+            calls: offerIds.map((offerId) => ({
+              name: "commerce_get_discount_details",
+              arguments: { offerId },
+            })),
+          };
+        assert.equal(request.messages.length, 1 + offerIds.length);
+        return {
+          outputTokens: 10,
+          calls: [{
+            name: "submitInitialOutreachOffer",
+            arguments: { kind: "CHECKOUT_DISCOUNT", offerIds: [selectedId] },
+          }],
+        };
+      },
+    };
+    const result = await evaluateInitialOutreach(input, p.value);
+    const detailReads = p.calls.flatMap((call) =>
+      call.name === "commerce_get_discount_details" ? [call.arguments.offerId] : [],
+    );
+    if (remoteCalls === 7) {
+      assert.equal(result.kind, "refused");
+      assert.equal(result.reasonCode, "BUDGET_EXHAUSTED");
+      assert.equal(result.toolActivity.length, remoteCalls);
+      assert.deepEqual(detailReads, offerIds.slice(0, 3));
+      return;
+    }
+    assert.equal(result.kind, "ready");
+    assert.equal(result.offerDecision.kind, "CHECKOUT_DISCOUNT");
+    assert.deepEqual(result.offerDecision.group.offerIds, [selectedId]);
+    assert.deepEqual(detailReads, [...offerIds, selectedId]);
+  });
+}
+
 test("AI can choose a verified coupon after receiving both candidate outcomes", async () => {
   const i = fixture();
   i.policy.mode = "AI_BEST_APPLICABLE";

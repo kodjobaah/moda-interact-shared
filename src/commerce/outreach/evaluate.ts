@@ -68,6 +68,7 @@ const noOffer = (
   discoveryIncomplete,
 });
 const ModelStepSchema = z.strictObject({
+  // Each provider call is counted by attempt() against the evaluation budget.
   calls: z
     .array(
       z.strictObject({
@@ -76,8 +77,7 @@ const ModelStepSchema = z.strictObject({
         arguments: z.unknown(),
       }),
     )
-    .min(1)
-    .max(3),
+    .min(1),
   outputTokens: z.number().int().nonnegative().safe(),
   text: z.string().max(16000).optional(),
   providerSummary: z
