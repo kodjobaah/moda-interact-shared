@@ -65,10 +65,9 @@ export type RunCommerceTurnInput = {
   allowPartialToolResults?: boolean;
   /** Trusted service context only; never copied from model or tool arguments. */
   executionPurpose?: import("../definitions.js").CommerceExecutionPurpose;
-  /** Isolated, host-attested checkout facts plus a semantic routing hint. */
+  /** Model-provided scope for checking catalogue selection provenance. */
   recoveryReply?: Readonly<{
     objective: RecoveryReplyObjective | null;
-    completedCheckout: boolean;
   }>;
   platform?: "SHOPIFY" | "WOOCOMMERCE";
   productContext?:

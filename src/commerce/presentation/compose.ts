@@ -183,9 +183,20 @@ export function composeCommerceWhatsAppPreview(
     const shippingAnswer = input.responseStyle === "AGENT" &&
       (envelope.details.shippingInformationSelection !== undefined ||
         envelope.details.responseDisposition === "SHIPPING_INFORMATION_UNVERIFIED");
+    const writtenDetailAnswer =
+      input.responseStyle === "AGENT" &&
+      envelope.details.responseDisposition === "STANDARD" &&
+      Array.isArray(envelope.details.productDetailSelections) &&
+      envelope.details.productDetailSelections.length > 0 &&
+      (p.disposition === "STANDARD" || p.disposition === "PRODUCT_DETAILS") &&
+      p.optionFacts.length === 0 &&
+      p.products.length === 0 &&
+      !p.includeNoVerifiedOffer &&
+      !Array.isArray(envelope.details.productRecommendations);
     const itemCandidates =
       envelope.answerKind === "ANSWER" &&
       !shippingAnswer &&
+      !writtenDetailAnswer &&
       (input.recoveryLayouts || mixed)
         ? renderRecoveryReplyItems(p, input.recoveryLayouts ?? DEFAULT_RECOVERY_REPLY_LAYOUTS)
         : null;

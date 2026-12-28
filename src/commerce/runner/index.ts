@@ -30,7 +30,7 @@ import {
   type CommerceTurnLogger,
 } from "./observability.js";
 import { prepareCommerceTurn } from "./preflight.js";
-import { checkoutAuthorityReply, verifyRecoveryCatalogueAuthority } from "./recovery-reply-authority.js";
+import { verifyRecoveryCatalogueAuthority } from "./recovery-reply-authority.js";
 import {
   createCommerceTurnRuntime,
   type CommerceTurnRuntime,
@@ -116,10 +116,7 @@ export async function runCommerceTurn(
     const generated = state.finalResult;
     const objective = input.recoveryReply?.objective;
     const languageTag = generated.detectedLanguageTag ?? input.language.tag;
-    const checkout = input.recoveryReply && generated.answerKind === "ANSWER"
-      ? checkoutAuthorityReply({ ...input.recoveryReply, languageTag })
-      : null;
-    const catalogue = objective?.kind === "NAMED_CATALOGUE_PRODUCT"
+    const decision = objective?.kind === "NAMED_CATALOGUE_PRODUCT"
       ? verifyRecoveryCatalogueAuthority({
           objective,
           languageTag,
@@ -127,7 +124,6 @@ export async function runCommerceTurn(
           transcript: state.toolTranscript,
         })
       : undefined;
-    const decision = checkout ?? catalogue;
     const replacement = decision?.replyText;
     const controlledReply = replacement !== undefined;
     const recoveryAuthority: Extract<RunCommerceTurnResult, { ok: true }>["recoveryAuthority"] = input.recoveryReply

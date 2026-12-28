@@ -199,6 +199,38 @@ test("recovery basket replies keep verified prices and stock without warnings ab
   assert.deepEqual(result.candidates, [result.body]);
 });
 
+test("standard reply preserves the model's comparison after verifying selected products", () => {
+  const modelReply = "Le prix est passé de 10 € à 12 €. Le prix précédent était celui du panier.";
+  const input = {
+    envelope: {
+      ...envelope,
+      replyText: modelReply,
+      details: {
+        responseDisposition: "STANDARD",
+        productDetailSelections: [{ productId: "1", variantId: null }],
+      },
+    },
+    responseStyle: "AGENT" as const,
+    presentation: { ...presentation, locale: "fr" as const, productFacts: [fact()] },
+    recoveryLayouts: { singleItemHeading: "BOLD", multipleItemMarkers: "BULLETS" } as const,
+  };
+  const result = composeCommerceWhatsAppPreview(input);
+  assert.equal(result.kind, "ready");
+  assert.equal(result.body, modelReply);
+
+  const mismatched = composeCommerceWhatsAppPreview({
+    ...input,
+    envelope: {
+      ...input.envelope,
+      details: {
+        ...input.envelope.details,
+        productDetailSelections: [{ productId: "2", variantId: null }],
+      },
+    },
+  });
+  assert.deepEqual(mismatched, { kind: "refused", reason: "UNOBSERVED_SELECTION" });
+});
+
 test("verified Shopify options do not imply absent metadata was presented", () => {
   const f = fact();
   f.selectedOptions = [{ name: "Color", value: "Sunset" }];

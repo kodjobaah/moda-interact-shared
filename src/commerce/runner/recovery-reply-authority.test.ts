@@ -42,13 +42,20 @@ test("only the scoped named search can authorize a model-selected catalogue prod
   const unrelated = verifyRecoveryCatalogueAuthority({ ...input, transcript: [
     ...search("ceramic jug", []), ...search("Offers", [product]),
   ] });
-  assert.equal(unrelated.authority.reason, "MODEL_SELECTION_OUTSIDE_NAMED_SEARCH");
+  assert.equal(unrelated.authority.reason, "NAMED_SEARCH_NO_MATCH");
   assert.ok(unrelated.replyText);
   const verified = verifyRecoveryCatalogueAuthority({ ...input, transcript:
     search("ceramic jug", [product]),
   });
   assert.equal(verified.authority.reason, "NAMED_SELECTION_VERIFIED");
   assert.equal(verified.replyText, undefined);
+  const limitation = verifyRecoveryCatalogueAuthority({
+    ...input,
+    envelope: { ...input.envelope, details: {} },
+    transcript: search("ceramic jug", []),
+  });
+  assert.equal(limitation.authority.source, "MODEL");
+  assert.equal(limitation.replyText, undefined);
 });
 
 test("a search subject must come from the current shopper message", () => {

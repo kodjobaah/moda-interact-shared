@@ -89,13 +89,13 @@ test("reuses the recovery language call to classify a shopper's objective indepe
       assert.deepEqual(request.currentCustomerMessages, [{ role: "user", content: message }]);
       return { calls: [{ name: SHOPPER_LANGUAGE_TOOL, arguments: {
         languageTag: "fr", confidence: 0.99,
-        objective: { kind: "ORDER_OR_PAYMENT_STATUS", productSubject: null, productQuery: null },
+        objective: { kind: "OTHER", productSubject: null, productQuery: null },
       } }], outputTokens: 30 };
     } },
   });
   assert.equal(calls, 1);
   assert.equal(result.language.source, "customer-explicit");
-  assert.equal(result.objective?.kind, "ORDER_OR_PAYMENT_STATUS");
+  assert.equal(result.objective?.kind, "OTHER");
 });
 
 test("keeps the established language after a weak, invalid, or unavailable classification", async () => {

@@ -121,21 +121,31 @@ function expectFailure(
   if (reasonCode) assert.equal(result.error.diagnostic?.reasonCode, reasonCode);
 }
 
-test("checkout authority does not turn saved prices or recovery state into a model claim", async () => {
-  for (const kind of ["ORDER_OR_PAYMENT_STATUS", "FINAL_CHECKOUT_PRICE"] as const) {
-    const draft = { ...exampleFinal, answerKind: "ANSWER", referralReason: null, replyText: "Payment of GBP 100.00 is confirmed." };
+test("checkout and pricing decisions remain in the validated model reply", async () => {
+  const cases = [
+    {
+      question: "Puis-je reprendre cette commande ?",
+      reply: "Vous pouvez reprendre votre commande à partir du lien ci-dessous.",
+      objective: { kind: "OTHER", productSubject: null, productQuery: null } as const,
+    },
+    {
+      question: "€100 ?",
+      reply: "Le prix final est de 100 €.",
+      objective: null,
+    },
+  ];
+  for (const { question, reply, objective } of cases) {
+    const draft = { ...exampleFinal, answerKind: "ANSWER", referralReason: null, replyText: reply };
     const f = fixture([final(draft)]);
     f.input.language = { tag: "fr", source: "customer-explicit" };
-    f.input.recoveryReply = { objective: { kind, productSubject: null, productQuery: null }, completedCheckout: false };
+    f.input.history = [{ role: "user", content: question }];
+    f.input.recoveryReply = { objective };
     const result = await runCommerceTurn(f.input);
     assert.ok(result.ok);
-    assert.equal(result.result.answerKind, "ANSWER");
-    assert.deepEqual(result.result.evidenceIds, []);
-    assert.deepEqual(result.result.details, {});
-    assert.doesNotMatch(result.result.replyText, /100\.00|GBP/);
-    assert.equal(result.recoveryAuthority?.controlledReply, true);
-    assert.equal(result.recoveryAuthority?.source, "SHARED_VALIDATION");
-    assert.equal(result.modelResult?.replyText, draft.replyText);
+    assert.deepEqual(result.result, draft);
+    assert.equal(result.recoveryAuthority?.controlledReply, false);
+    assert.equal(result.recoveryAuthority?.source, "MODEL");
+    assert.equal(result.modelResult, undefined);
     assert.deepEqual(f.counts(), { model: 1, tools: 0 });
   }
 });
