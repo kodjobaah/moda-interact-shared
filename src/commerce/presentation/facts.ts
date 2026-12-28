@@ -89,7 +89,12 @@ export function verifyCommerceProductFacts(
 export function renderCommerceProductFacts(
   facts: readonly CommerceProductFact[],
   locale: ModaSupportedLanguageTag,
-  layout: { heading?: boolean; includeOptions?: boolean; compact?: boolean } = {},
+  layout: {
+    heading?: boolean;
+    includeOptions?: boolean;
+    compact?: boolean;
+    showMissingDetails?: boolean;
+  } = {},
 ): string {
   const [unavailable, incomplete, selected] = productFactMessages[locale];
   if (!facts.length) return unavailable;
@@ -134,14 +139,15 @@ export function renderCommerceProductFacts(
         lines.push(`${selected}:`, ...selectedLines);
       if (layout.includeOptions !== false && f.options.items.some((option) => option.values.length > 1))
         lines.push(catalogueLimitations[locale][1]);
-      if (
-        !f.description.text &&
-        !f.attributes.items.some((a) => a.values.length) &&
-        !f.options.items.some((o) => o.values.length) &&
-        !selectedLines.length
-      )
+      const hasDetails =
+        !!f.description.text.trim() ||
+        f.attributes.items.some((a) => a.values.length) ||
+        f.options.items.some((o) => o.values.length) ||
+        selectedLines.length > 0;
+      if (!hasDetails && layout.showMissingDetails !== false)
         lines.push(unavailable);
       if (
+        (hasDetails || layout.showMissingDetails !== false) &&
         [f.description.status, f.attributes.status, f.options.status].includes(
           "PARTIAL",
         )

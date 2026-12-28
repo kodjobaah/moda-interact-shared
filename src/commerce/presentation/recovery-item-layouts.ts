@@ -92,6 +92,7 @@ export function renderRecoveryReplyItems(
           heading: false,
           includeOptions: !item.options,
           compact,
+          showMissingDetails: !lines.length && item.facts.stock.status !== "KNOWN",
         }));
       }
       if (item.options) lines.push(renderProductOptionFacts([item.options], locale, false));
@@ -119,8 +120,14 @@ export function renderRecoveryReplyItems(
       introductions,
       ...cards,
       ...(includeNoVerifiedOffer ? [recommendationMessage(locale, "noVerifiedOffer")] : []),
-      ...(compact ? [productFactMessages[locale][1]] : []),
     ].filter(Boolean).join("\n\n");
   };
-  return buildReplyCandidates({ fullBody: body(false), minimalBody: body(true) });
+  const fullBody = body(false);
+  const compactBody = body(true);
+  return buildReplyCandidates({
+    fullBody,
+    minimalBody: compactBody === fullBody
+      ? compactBody
+      : `${compactBody}\n\n${productFactMessages[locale][1]}`,
+  });
 }

@@ -153,6 +153,60 @@ test("localized truthful missing and partial information covers every accepted l
     false,
   );
 });
+test("recovery basket replies keep verified prices and stock without warnings about empty catalogue details", () => {
+  const rows = [
+    { productId: "30", title: "Hat", unitPrice: "12.00", quantity: null },
+    { productId: "18", title: "Shirt", unitPrice: "18.00", quantity: 10 },
+    { productId: "24", title: "Shirt - Cream", unitPrice: "25.00", quantity: 5 },
+    { productId: "22", title: "Shoes", unitPrice: "18.00", quantity: 5 },
+  ];
+  const selections = rows.map(({ productId }) => ({ productId, variantId: null }));
+  const verified = verifyCommerceProductFacts(
+    selections,
+    rows.map(({ quantity, ...row }) => ({
+      ...product,
+      ...row,
+      available: true,
+      currency: "GBP",
+      stock: quantity === null
+        ? { status: "NOT_TRACKED" }
+        : { status: "KNOWN", quantity, scope: "PRODUCT" },
+      description: undefined,
+      attributes: undefined,
+      options: undefined,
+    })),
+  );
+  assert.equal(verified.kind, "verified");
+  const result = composeCommerceWhatsAppPreview({
+    envelope: {
+      ...envelope,
+      details: { productDetailSelections: selections },
+    },
+    responseStyle: "AGENT",
+    presentation: { ...presentation, productFacts: verified.productFacts },
+    recoveryLayouts: { singleItemHeading: "BOLD", multipleItemMarkers: "BULLETS" },
+  });
+  assert.equal(result.kind, "ready");
+  assert.deepEqual(
+    result.body.split("\n\n"),
+    [
+      "• Hat\nAvailable to buy\nCurrent listed price: £12.00\nStock is not tracked.",
+      "• Shirt\nAvailable to buy\nCurrent listed price: £18.00\nStock (product): 10",
+      "• Shirt - Cream\nAvailable to buy\nCurrent listed price: £25.00\nStock (product): 5",
+      "• Shoes\nAvailable to buy\nCurrent listed price: £18.00\nStock (product): 5",
+    ],
+  );
+  assert.deepEqual(result.candidates, [result.body]);
+});
+
+test("missing-details suppression preserves disclosures about partial catalogue facts", () => {
+  const f = fact();
+  f.description = { status: "PARTIAL", text: "Cotton canvas" };
+  const body = renderCommerceProductFacts([f], "en", { showMissingDetails: false });
+  assert.match(body, /Cotton canvas/);
+  assert.ok(body.includes(productFactMessages.en[1]));
+});
+
 test("PRODUCT_DETAILS allows verified options and retains referral and bounded complete candidates", () => {
   const f = fact();
   assert.equal(
