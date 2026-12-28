@@ -12,27 +12,12 @@ import type { RunnerTool } from "./types.js";
 export type ToolDenialReason =
   "INSUFFICIENT_TOOLS" | "TOOL_UNAVAILABLE" | "TOOL_REVOKED";
 
-const discountLookups = new Set([
-  "commerce_get_discount_options",
-  "commerce_get_discount_details",
-  "commerce_evaluate_discount",
-  "commerce_find_qualifying_products",
-]);
-
-export function isDiscountLookupOutsideTurnScope(
-  prepared: PreparedCommerceTurn,
-  toolName: string,
-): boolean {
-  return prepared.omitDiscountLookups && discountLookups.has(toolName);
-}
-
 export async function resolveAvailableTools(
   prepared: PreparedCommerceTurn,
   runtime: CommerceTurnRuntime,
 ): Promise<ToolDescriptor[]> {
   const available: ToolDescriptor[] = [];
   for (const granted of prepared.grant.grantedTools) {
-    if (isDiscountLookupOutsideTurnScope(prepared, granted.toolName)) continue;
     if (
       prepared.executionPurpose &&
       prepared.manifest.purposeProfile &&
