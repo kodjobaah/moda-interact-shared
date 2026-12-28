@@ -6,6 +6,7 @@ export * from "./discount-capability-contracts";
 export * from "./schemas";
 export * from "./response";
 export * from "./selection";
+export * from "./mcp-tool-resolution";
 export * from "./external";
 export * from "./store-category-prompt";
 export * from "./outreach-context";
