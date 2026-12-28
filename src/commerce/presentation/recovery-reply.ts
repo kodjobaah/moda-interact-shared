@@ -165,6 +165,26 @@ export function selectPublishedRecoveryReplyLayout(input: {
   return parsed.kind === "ok" ? { slot, reference: parsed.reference } : null;
 }
 
+function stripRepeatedReplyFrame(
+  body: string,
+  header: string,
+  footer: string,
+  variables: RecoveryReplyVariables,
+): string {
+  // Match boundaries against this shop's published frame in its selected locale.
+  let answer = `\n${body.trim()}\n`;
+  for (const section of [header.trim(), footer.trim()]) {
+    if (section) answer = answer.replaceAll(`\n${section}\n`, "\n");
+  }
+  return answer
+    .replace(/https?:\/\/[^\s<>"`]+/gu, (url) =>
+      url === variables["checkout.url"] || url === variables["shop.websiteUrl"]
+        ? ""
+        : url,
+    )
+    .trim();
+}
+
 /** Derive the physical parts from the same authored renderer as the logical reply. */
 export function renderPublishedRecoveryReplyBoundaries(input: {
   reference: CommonRecoveryLayoutReference;
@@ -213,18 +233,26 @@ export function renderPublishedRecoveryReplyBoundaries(input: {
   const header = probe.body.slice(0, at);
   const footer = probe.body.slice(at + marker.length);
   const actual = render(body);
-  if (actual.kind === "rendered")
-    return actual.body === header + body + footer
-      ? { header, body, footer }
-      : null;
-  if (input.acceptExactAiEnvelope && actual.reason === "ALREADY_WRAPPED") {
-    const answer = body.slice(header.length, body.length - footer.length);
-    const verified = render(answer);
-    if (verified.kind === "rendered" && verified.body === body)
-      return { header, body: answer, footer };
+  if (
+    actual.kind === "rejected" &&
+    (!input.acceptExactAiEnvelope || actual.reason !== "ALREADY_WRAPPED")
+  ) {
+    input.onRefusal?.("WRAPPER_BODY", actual.reason);
+    return null;
   }
-  input.onRefusal?.("WRAPPER_BODY", actual.reason);
-  return null;
+  const answer = input.acceptExactAiEnvelope
+    ? stripRepeatedReplyFrame(body, header, footer, variables)
+    : body;
+  if (!answer && footer.endsWith(variables["checkout.url"]))
+    return { header, body: answer, footer };
+  const verified = answer === body ? actual : render(answer);
+  if (verified.kind === "rejected") {
+    input.onRefusal?.("WRAPPER_BODY", verified.reason);
+    return null;
+  }
+  return verified.body === header + answer + footer
+    ? { header, body: answer, footer }
+    : null;
 }
 
 /** The verified answer that production places between the common layout boundaries. */

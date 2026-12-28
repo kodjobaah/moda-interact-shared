@@ -43,6 +43,7 @@ import type {
 
 export {
   PLATFORM_INSTRUCTIONS,
+  RECOVERY_CHECKOUT_REPLY_INSTRUCTIONS,
   RUNTIME_DATA_AUTHORITY_INSTRUCTION,
   composeTrustedInstructions,
 } from "./instructions.js";

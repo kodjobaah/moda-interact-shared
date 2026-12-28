@@ -6,6 +6,7 @@ import {
   readCommonRecoveryLayoutReference,
   readPreparedWrapper,
   renderPreparedWrapper,
+  renderPublishedRecoveryReplyBoundaries,
   stableJson,
   type PreparedWrapper,
 } from "./index.js";
@@ -37,10 +38,52 @@ const ref = (p: unknown = prepared) => ({
   definitionId: "definition-1",
   sourceHash: "a".repeat(64),
   localeId: "locale-1",
-  languageTag: "en",
+  languageTag: "en" as const,
   contentHash: sha(stableJson(p)),
   prepared: p,
 });
+
+test("places the verified checkout link once after an AI reply that copied the frame", () => {
+  const variables = {
+    "shop.name": "Saved shop",
+    "shop.websiteUrl": "https://shop.example",
+    "checkout.url": "https://shop.example/recover?key=synthetic",
+  };
+  const input = {
+    reference: { ...ref(), schemaVersion: 1 as const, prepared },
+    variables,
+    digest: sha,
+    shopId: "shop",
+    conversationId: "conversation",
+  };
+  const answer = "Your basket still shows two Albums. You can change the quantity at checkout.";
+  const expected = {
+    header: `Saved shop\n${variables["shop.websiteUrl"]}\n──────────\n`,
+    body: answer,
+    footer: `\n──────────\n${variables["checkout.url"]}`,
+  };
+  const copied = expected.header + expected.footer.trimStart() + "\n\n" + answer;
+  for (const body of [
+    copied,
+    expected.header + answer + expected.footer,
+    `${answer}\n${variables["checkout.url"]}`,
+  ]) {
+    assert.deepEqual(renderPublishedRecoveryReplyBoundaries({
+      ...input, body, acceptExactAiEnvelope: true,
+    }), expected);
+  }
+  const productLink = `${variables["shop.websiteUrl"]}/album`;
+  assert.deepEqual(renderPublishedRecoveryReplyBoundaries({
+    ...input, body: productLink, acceptExactAiEnvelope: true,
+  }), { ...expected, body: productLink });
+  assert.deepEqual(renderPublishedRecoveryReplyBoundaries({
+    ...input, body: copied,
+  }), { ...expected, body: copied });
+  assert.deepEqual(renderPublishedRecoveryReplyBoundaries({
+    ...input, body: variables["checkout.url"], acceptExactAiEnvelope: true,
+  }), { ...expected, body: "" });
+});
+
 test("common reference parses existing immutable projection and renders through the existing renderer without a second frame", () => {
   const input = ref();
   const before = stableJson(input);
