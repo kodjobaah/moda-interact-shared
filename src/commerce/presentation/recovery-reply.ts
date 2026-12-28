@@ -176,12 +176,47 @@ function stripRepeatedReplyFrame(
   for (const section of [header.trim(), footer.trim()]) {
     if (section) answer = answer.replaceAll(`\n${section}\n`, "\n");
   }
-  return answer
-    .replace(/https?:\/\/[^\s<>"`]+/gu, (url) =>
-      url === variables["checkout.url"] || url === variables["shop.websiteUrl"]
-        ? ""
-        : url,
-    )
+  const urlPattern = /https?:\/\/[^\s<>"`]+/gu;
+  const isFrameLink = (url: string) =>
+    url === variables["checkout.url"] || url === variables["shop.websiteUrl"];
+
+  // Read the labels from the rendered locale. Remove matching lines only when
+  // the model also copied the corresponding verified footer link.
+  const labelsByLinkLine = new Map<string, string[]>();
+  let labels: string[] = [];
+  for (const rawLine of footer.split("\n")) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.match(urlPattern)?.some(isFrameLink)) {
+      labelsByLinkLine.set(line, labels.reverse());
+      labels = [];
+    } else {
+      labels.push(line);
+    }
+  }
+  const bodyLines: string[] = [];
+  const replyLines = answer.split("\n");
+  for (let index = 0; index < replyLines.length; index++) {
+    const line = replyLines[index]!;
+    const footerLabels = labelsByLinkLine.get(line.trim());
+    if (!footerLabels) {
+      bodyLines.push(line);
+      continue;
+    }
+    let end = bodyLines.length;
+    for (const label of footerLabels) {
+      let preceding = end - 1;
+      while (preceding >= 0 && !bodyLines[preceding]?.trim()) preceding--;
+      if (bodyLines[preceding]?.trim() !== label) break;
+      end = preceding;
+    }
+    bodyLines.length = end;
+    if (bodyLines.at(-1)?.trim() === "") {
+      while (index + 1 < replyLines.length && !replyLines[index + 1]?.trim()) index++;
+    }
+  }
+  return bodyLines.join("\n")
+    .replace(urlPattern, (url) => isFrameLink(url) ? "" : url)
     .trim();
 }
 

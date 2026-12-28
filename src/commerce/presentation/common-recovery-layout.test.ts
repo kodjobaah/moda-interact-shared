@@ -84,6 +84,55 @@ test("places the verified checkout link once after an AI reply that copied the f
   }), { ...expected, body: "" });
 });
 
+test("removes copied localized footer labels with their links while preserving the answer", () => {
+  const variables = {
+    "shop.name": "Beispielladen",
+    "shop.websiteUrl": "https://shop.example",
+    "checkout.url": "https://shop.example/recover?key=synthetic",
+  };
+  const localized: PreparedWrapper = {
+    ...prepared,
+    header: [
+      { kind: "text", value: "Shop: " },
+      { kind: "variable", name: "shop.name" },
+      { kind: "text", value: "\n──────────" },
+    ],
+    conditionals: [{
+      when: "checkout.available",
+      tokens: [
+        { kind: "text", value: "──────────\nZum Shop:\n" },
+        { kind: "variable", name: "shop.websiteUrl" },
+        { kind: "text", value: "\nZurück zur Kasse:\n" },
+        { kind: "variable", name: "checkout.url" },
+      ],
+    }],
+  };
+  const input = {
+    reference: { ...ref(localized), schemaVersion: 1 as const, languageTag: "de" as const, prepared: localized },
+    variables,
+    digest: sha,
+    shopId: "shop",
+    conversationId: "conversation",
+    acceptExactAiEnvelope: true,
+  };
+  const header = "Shop: Beispielladen\n──────────\n";
+  const shopBlock = `──────────\nZum Shop:\n${variables["shop.websiteUrl"]}`;
+  const checkoutBlock = `Zurück zur Kasse:\n${variables["checkout.url"]}`;
+  const footer = `\n${shopBlock}\n${checkoutBlock}`;
+  const answer = "Hier ist der Link zu Ihrem Warenkorb.";
+  const item = `Das Album finden Sie hier: ${variables["shop.websiteUrl"]}/album`;
+  const cases = [
+    { body: `${header}${answer}\n\n${shopBlock}`, expected: answer },
+    { body: `${header}${answer}\n\n${checkoutBlock}\n\n${item}`, expected: `${answer}\n\n${item}` },
+    { body: `${answer}\r\nZurück zur Kasse:\r\n\r\n${variables["checkout.url"]}`, expected: answer },
+    { body: `${answer}\nZurück zur Kasse: Bitte wählen Sie zunächst die Lieferart.`, expected: `${answer}\nZurück zur Kasse: Bitte wählen Sie zunächst die Lieferart.` },
+  ];
+  for (const { body, expected } of cases)
+    assert.deepEqual(renderPublishedRecoveryReplyBoundaries({ ...input, body }), {
+      header, body: expected, footer,
+    });
+});
+
 test("common reference parses existing immutable projection and renders through the existing renderer without a second frame", () => {
   const input = ref();
   const before = stableJson(input);
