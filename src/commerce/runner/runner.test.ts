@@ -3208,6 +3208,130 @@ const nativeStep = (step: ModelStep, id: string): ModelStep => ({
   ...step,
   calls: step.calls.map((call, index) => ({ ...call, id: `${id}:${index}` })),
 });
+
+for (const [platform, outcome] of [
+  ["SHOPIFY", "answer"],
+  ["WOOCOMMERCE", "answer"],
+  ["WOOCOMMERCE", "referral"],
+  ["SHOPIFY", "repeated conflict"],
+  ["WOOCOMMERCE", "no remaining step"],
+] as const) {
+  test(`native ${platform} conflicting completion after four product reads: ${outcome}`, async () => {
+    const pairs = [1, 2, 3, 4].map((n) =>
+      platform === "SHOPIFY"
+        ? {
+            productId: `gid://shopify/Product/${n}`,
+            variantId: `gid://shopify/ProductVariant/${n}`,
+          }
+        : { productId: String(n), variantId: null },
+    );
+    const read = (handle: string) => ({
+      name: "commerce_get_product",
+      arguments: { handle },
+    });
+    const f = productResultFixture("commerce_get_product", null);
+    f.input.platform = platform;
+    f.input.toolProtocol = "native";
+    f.input.manifest.responseContract.detailsSchema.properties = {
+      productDetailSelections: {
+        type: "array",
+        maxItems: 4,
+        items: {
+          type: "object",
+          properties: {
+            productId: { type: "string", maxLength: 128 },
+            variantId: { type: ["string", "null"], maxLength: 128 },
+          },
+          required: ["productId", "variantId"],
+          additionalProperties: false,
+        },
+      },
+    };
+    f.input.manifest.responseContractHash = digest(
+      responseContractCanonicalJson(f.input.manifest.responseContract),
+    );
+    const reads: unknown[] = [];
+    f.input.dependencies.tools[0]!.execute = async ({ handle }) => {
+      reads.push(handle);
+      if (handle === "denied")
+        return {
+          contractVersion: "commerce.v1",
+          status: "ERROR",
+          code: "DENIED",
+          retryable: false,
+        };
+      const pair = pairs[Number(handle) - 1];
+      assert.ok(pair, "The conflicting batch must not execute another tool");
+      return {
+        contractVersion: "commerce.v1",
+        status: "OK",
+        data: { product: { ...optionBoundaryProduct(), ...pair } },
+        renderedText: "Verified product",
+      };
+    };
+    const answer = {
+      ...exampleFinal,
+      answerKind: "ANSWER",
+      referralReason: null,
+      replyText: "Here are the current prices of the four verified items.",
+      details: { productDetailSelections: pairs },
+    };
+    const conflict = {
+      calls: [
+        ...final(answer).calls,
+        ...(platform === "SHOPIFY" ? [read("extra")] : final().calls),
+      ],
+      outputTokens: 80,
+      text: "Unaccepted provider draft",
+    };
+    const handles = ["1", "2", "3", "4"];
+    if (outcome === "referral") handles.push("denied");
+    const corrected =
+      outcome === "referral"
+        ? final({ ...exampleFinal, referralReason: "TOOL_REVOKED" })
+        : final(answer);
+    const steps = [
+      nativeStep({ calls: handles.map(read), outputTokens: 80 }, "basket"),
+      nativeStep(conflict, "conflict"),
+      nativeStep(
+        outcome === "repeated conflict" ? conflict : corrected,
+        "retry",
+      ),
+    ];
+    if (outcome === "no remaining step") f.input.budgets = { modelSteps: 2 };
+    f.input.dependencies.model.invoke = async (request) => {
+      f.requests.push(request);
+      assert.ok(f.requests.length <= steps.length);
+      return steps[f.requests.length - 1]!;
+    };
+
+    const result = await runCommerceTurn(f.input);
+    if (outcome === "repeated conflict" || outcome === "no remaining step") {
+      expectFailure(result, "INVALID_FINAL", "MODEL_CALL_ROUTE_INVALID");
+    } else {
+      assert.ok(result.ok, JSON.stringify(result));
+      assert.deepEqual(result.usage, {
+        modelSteps: 3,
+        remoteCalls: handles.length,
+      });
+      if (outcome === "answer") assert.deepEqual(result.result, answer);
+      else assert.equal(result.result.referralReason, "TOOL_REVOKED");
+    }
+    assert.deepEqual(reads, handles);
+    assert.equal(f.requests.length, outcome === "no remaining step" ? 2 : 3);
+    if (outcome === "no remaining step") return;
+    const retry = f.requests[2]!;
+    assert.equal(retry.requiredToolName, "finalResponse");
+    assert.deepEqual(
+      retry.tools.map((tool) => tool.name),
+      ["finalResponse"],
+    );
+    assert.deepEqual(retry.toolTranscript, f.requests[1]!.toolTranscript);
+    assert.deepEqual(retry.messages, f.requests[1]!.messages);
+    assert.match(retry.instructions.join("\n"), /one completion call/);
+  });
+}
+
 test("native batch emits one terminal result per call including invalid input and denial, separate from observations", async () => {
   const batch: ModelStep = {
     calls: [

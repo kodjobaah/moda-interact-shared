@@ -22,6 +22,7 @@ import {
   logModelCompleted,
   logModelInvalid,
   logModelStarted,
+  safeLog,
 } from "../../observability.js";
 import { validateModelStep, routeModelStep } from "../../model-step.js";
 import type { CommerceTurnGraphExecution } from "../graph.js";
@@ -71,9 +72,10 @@ export function invokeModelNode(execution: CommerceTurnGraphExecution) {
       modelStep,
       availableToolCount: state.availableTools.length,
     });
+    const observedProducts = hasObservedProducts(state.runtimeMessages);
     const selectionRequired =
       productSelectionFields(execution.prepared.response).length > 0 &&
-      hasObservedProducts(state.runtimeMessages) &&
+      observedProducts &&
       !state.requiredReferral;
     const baseFinalSchema = finalResponseToolSchema(
       execution.prepared.response,
@@ -136,9 +138,19 @@ export function invokeModelNode(execution: CommerceTurnGraphExecution) {
                         ? [
                             `Your previous answer failed schema validation at: ${state.schemaRepairIssues.join(", ")}. Return a corrected finalResponse matching the pinned schema. replyText must be a nonempty string in the effective conversation language. If it was too long, omit repetition and unrelated detail while keeping the verified facts needed to answer the question, including relevant variants, availability, prices and limitations. Supply valid selections for each relevant product intent and omit unused fields. Reuse current verified tool results and exact product selections. Preserve mandatory referral reasons. Do not invent facts or make provider calls.`,
                           ]
-                        : [
-                            "Successful product results are already available. Further identical reads cannot add facts. Return finalResponse now: put exact observed product/variant selections in the appropriate pinned details fields. If the pinned contract exposes the canonical recommendation version, supply productRecommendationVersion '1' together with productRecommendations. Shipping-only selections require a recognized disposition and matching successful current-turn shipping information; a placeholder is not evidence. Preserve the customer objective, select only relevant observed products, and never invent identifiers or promotions. Reuse current tool results; do not repeat searches merely to repair the response format.",
-                          ]),
+                        : state.terminalRepairReason ===
+                            "CONFLICTING_COMPLETION_CALLS"
+                          ? [
+                              "Submit one completion call for the whole reply. Use only the verified results already supplied. Ordinary tools are unavailable. If only part of the question can be answered from those results, answer that part and explain the limit.",
+                              ...(state.requiredReferral
+                                ? [
+                                    `A store referral is required. Use REFER_TO_STORE with referralReason ${state.requiredReferral}.`,
+                                  ]
+                                : []),
+                            ]
+                          : [
+                              "Successful product results are already available. Further identical reads cannot add facts. Return finalResponse now: put exact observed product/variant selections in the appropriate pinned details fields. If the pinned contract exposes the canonical recommendation version, supply productRecommendationVersion '1' together with productRecommendations. Shipping-only selections require a recognized disposition and matching successful current-turn shipping information; a placeholder is not evidence. Preserve the customer objective, select only relevant observed products, and never invent identifiers or promotions. Reuse current tool results; do not repeat searches merely to repair the response format.",
+                            ]),
                     ]
                   : [
                       ...execution.prepared.instructions,
@@ -277,6 +289,36 @@ export function invokeModelNode(execution: CommerceTurnGraphExecution) {
           : "UNEXPECTED_EXCEPTION",
         observedStep?.providerSummary,
       );
+      if (
+        error instanceof RunnerFailure &&
+        error.diagnostic.reasonCode === "MODEL_CALL_ROUTE_INVALID" &&
+        observedStep &&
+        observedStep.calls.length > 1 &&
+        observedProducts &&
+        !state.selectionRepairUsed &&
+        modelStep < execution.prepared.budgets.modelSteps
+      ) {
+        // Leave the rejected batch out of the transcript. No call from it ran,
+        // so the verified observations and their paired tool messages stay intact.
+        safeLog(
+          execution.logger,
+          "info",
+          "commerce.turn.model.finalization_retry",
+          {
+            modelStep,
+            terminalCallCount: observedStep.calls.filter((call) =>
+              terminalToolNames.includes(call.name),
+            ).length,
+            callCount: observedStep.calls.length,
+          },
+        );
+        return {
+          modelSteps: modelStep,
+          pendingStep: null,
+          selectionRepairUsed: true,
+          terminalRepairReason: "CONFLICTING_COMPLETION_CALLS" as const,
+        };
+      }
       throw error;
     }
     logModelCompleted(execution.logger, {

@@ -43,11 +43,17 @@ export function createCommerceTurnGraph(execution: CommerceTurnGraphExecution) {
     .addConditionalEdges(
       "invokeModel",
       (state: CommerceTurnGraphStateValue) => {
-        if (!state.pendingStep)
+        if (!state.pendingStep) {
+          if (
+            state.selectionRepairUsed &&
+            state.terminalRepairReason === "CONFLICTING_COMPLETION_CALLS"
+          )
+            return "repair";
           throw new RunnerFailure("INVALID_FINAL", {
             stage: "graph.execute",
             reasonCode: "MODEL_RESULT_MISSING",
           });
+        }
         return routeModelStep(
           state.pendingStep,
           state.terminalToolNames,
@@ -60,6 +66,7 @@ export function createCommerceTurnGraph(execution: CommerceTurnGraphExecution) {
         toolCalls: "executeToolCalls",
         finalResponse: "validateFinalResponse",
         textResponse: "validateFinalResponse",
+        repair: "resolveAvailableTools",
       },
     )
     .addEdge("executeToolCalls", "resolveAvailableTools")
