@@ -20,6 +20,7 @@ import { logModelInvalid, safeLog } from "../../observability.js";
 import { safeReferralText } from "../../safe-referral-text.js";
 import type { CommerceTurnGraphExecution } from "../graph.js";
 import type { CommerceTurnGraphStateValue } from "../state.js";
+import { retainRecoverySelectionDraft } from "../retain-selection-draft.js";
 
 export function validateFinalResponseNode(
   execution: CommerceTurnGraphExecution,
@@ -235,6 +236,20 @@ export function validateFinalResponseNode(
         };
       }
       if (error instanceof RunnerFailure) {
+        const { reasonCode, issuePaths } = error.diagnostic;
+        if (reasonCode === "FINAL_SCHEMA_INVALID" ||
+            reasonCode === "FINAL_PRODUCT_SELECTION_MISSING") {
+          const retained = retainRecoverySelectionDraft(execution, state, reasonCode);
+          if (retained)
+            return {
+              ...retained,
+              ...withOutcome({
+                kind: "runner-feedback",
+                reasonCode,
+                ...(issuePaths?.length ? { issuePaths } : {}),
+              }),
+            };
+        }
         if (
           error.diagnostic.reasonCode === "FINAL_SCHEMA_INVALID" &&
           !state.selectionRepairUsed &&

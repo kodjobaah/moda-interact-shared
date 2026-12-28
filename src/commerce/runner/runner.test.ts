@@ -3480,7 +3480,7 @@ test("native final schema repair pairs the real invalid final call and keeps exi
   assert.deepEqual(f.requests[1]!.messages, []);
 });
 
-test("a details-only Shopify correction reuses the validated four-product answer envelope", async () => {
+test("product selection correction preserves a valid recovery draft and prefers verified selections", async () => {
   const pairs = [1, 2, 3, 4].map((n) => ({
     productId: `gid://shopify/Product/${n}`,
     variantId: `gid://shopify/ProductVariant/${n}`,
@@ -3494,18 +3494,27 @@ test("a details-only Shopify correction reuses the validated four-product answer
     })),
     outputTokens: 80,
   }, "basket");
-  for (const [correction, expectValid] of [
-    [{ details }, true],
-    [{ details, replyText: null }, false],
+  for (const [correction, expectValid, recoveryReply] of [
+    [{ details }, true, false],
+    [{ details }, true, true],
+    [{ details, replyText: null }, false, false],
     [{
       answerKind: "REFER_TO_STORE",
       referralReason: "UNVERIFIABLE_FACTS",
       details: {},
-    }, false],
+    }, false, false],
+    [{ productDetailSelections: pairs }, false, true],
+    [{
+      ...exampleFinal,
+      answerKind: "ANSWER",
+      referralReason: null,
+      details: {},
+    }, false, true],
   ] as const) {
     const f = productResultFixture("commerce_get_product", null);
     f.input.platform = "SHOPIFY";
     f.input.toolProtocol = "native";
+    if (recoveryReply) f.input.recoveryReply = { objective: null };
     f.input.manifest.responseContract.detailsSchema.properties = {
       productDetailSelections: {
         type: "array",
@@ -3542,8 +3551,9 @@ test("a details-only Shopify correction reuses the validated four-product answer
     };
 
     const result = await runCommerceTurn(f.input);
-    if (expectValid) {
+    if (expectValid || recoveryReply) {
       assert.ok(result.ok, JSON.stringify(result));
+      assert.equal(result.retainedSelectionDraft, expectValid ? undefined : true);
       assert.deepEqual(result.result, {
         answerKind: "ANSWER",
         replyText: draft,
@@ -3551,7 +3561,7 @@ test("a details-only Shopify correction reuses the validated four-product answer
         detectedLanguageTag: null,
         detectedLanguageConfidence: null,
         evidenceIds: [],
-        details,
+        details: expectValid ? details : {},
       });
       assert.deepEqual(result.usage, { modelSteps: 3, remoteCalls: 4 });
     } else {

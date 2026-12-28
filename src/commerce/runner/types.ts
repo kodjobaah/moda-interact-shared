@@ -112,6 +112,8 @@ export type RunCommerceTurnResult =
       ok: true;
       productContextUpdate?: import("../product-context.js").CommerceConversationProductContext;
       result: CommerceFinalResponse;
+      /** A validated recovery answer kept without the failed product selection. */
+      retainedSelectionDraft?: true;
       recoveryAuthority?: RecoveryReplyAuthority & { controlledReply: boolean };
       /** Application diagnostics only. This draft never reaches delivery. */
       modelResult?: CommerceFinalResponse;

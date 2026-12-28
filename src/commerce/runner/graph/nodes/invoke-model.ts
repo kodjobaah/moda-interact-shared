@@ -27,6 +27,7 @@ import {
 import { validateModelStep, routeModelStep } from "../../model-step.js";
 import type { CommerceTurnGraphExecution } from "../graph.js";
 import type { CommerceTurnGraphStateValue } from "../state.js";
+import { retainRecoverySelectionDraft } from "../retain-selection-draft.js";
 import type { ModelStep } from "../../types.js";
 
 const TERMINAL_REPAIR_INSTRUCTIONS = {
@@ -219,8 +220,7 @@ export function invokeModelNode(execution: CommerceTurnGraphExecution) {
         },
       );
     } catch (error) {
-      if (error instanceof RunnerFailure) throw error;
-      throw new RunnerFailure(
+      const failure = error instanceof RunnerFailure ? error : new RunnerFailure(
         "UNAVAILABLE",
         {
           stage: "model.invoke",
@@ -229,6 +229,13 @@ export function invokeModelNode(execution: CommerceTurnGraphExecution) {
         },
         error,
       );
+      if (failure.code === "UNAVAILABLE") {
+        const retained = retainRecoverySelectionDraft(
+          execution, state, failure.diagnostic.reasonCode, modelStep,
+        );
+        if (retained) return retained;
+      }
+      throw failure;
     }
     let step: ModelStep;
     let toolTranscript = state.toolTranscript;
@@ -290,6 +297,12 @@ export function invokeModelNode(execution: CommerceTurnGraphExecution) {
           : "UNEXPECTED_EXCEPTION",
         observedStep?.providerSummary,
       );
+      if (error instanceof RunnerFailure && error.code === "INVALID_FINAL") {
+        const retained = retainRecoverySelectionDraft(
+          execution, state, error.diagnostic.reasonCode, modelStep,
+        );
+        if (retained) return retained;
+      }
       if (
         error instanceof RunnerFailure &&
         error.diagnostic.reasonCode === "MODEL_CALL_ROUTE_INVALID" &&

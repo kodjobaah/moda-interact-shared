@@ -43,6 +43,7 @@ export function createCommerceTurnGraph(execution: CommerceTurnGraphExecution) {
     .addConditionalEdges(
       "invokeModel",
       (state: CommerceTurnGraphStateValue) => {
+        if (state.finalResult) return "complete";
         if (!state.pendingStep) {
           if (
             state.selectionRepairUsed &&
@@ -67,6 +68,7 @@ export function createCommerceTurnGraph(execution: CommerceTurnGraphExecution) {
         finalResponse: "validateFinalResponse",
         textResponse: "validateFinalResponse",
         repair: "resolveAvailableTools",
+        complete: END,
       },
     )
     .addEdge("executeToolCalls", "resolveAvailableTools")

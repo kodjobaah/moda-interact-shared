@@ -207,6 +207,7 @@ export async function runCommerceTurn(
           : {};
       })(),
       result: delivered,
+      ...(state.retainedSelectionDraft ? { retainedSelectionDraft: true } : {}),
       ...(recoveryAuthority ? { recoveryAuthority } : {}),
       ...(controlledReply ? { modelResult: generated } : {}),
       usage: { modelSteps, remoteCalls },
