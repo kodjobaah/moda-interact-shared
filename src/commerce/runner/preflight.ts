@@ -3,6 +3,7 @@ import {
   type TerminalDecisionPort,
 } from "./terminal-decision.js";
 import {
+  asksAboutCurrentBasketCatalogueFacts,
   prepareCurrentCustomerMessages,
   CURRENT_CUSTOMER_MESSAGES_INSTRUCTION,
   type CommerceCurrentCustomerMessages,
@@ -47,6 +48,7 @@ export type CommerceTurnBudgets = {
 export type PreparedCommerceTurn = {
   finalizeTerminal?: TerminalDecisionPort;
   currentCustomerMessages?: CommerceCurrentCustomerMessages;
+  omitDiscountLookups: boolean;
   productContext: CommerceConversationProductContext | null;
   executionPurpose?: RunCommerceTurnInput["executionPurpose"];
   turn: ReturnType<typeof CommerceTurnIdentitySchema.parse>;
@@ -259,10 +261,25 @@ export function prepareCommerceTurn(
       : manifest.featureBehaviours.map((feature) => feature.behaviourPrompt),
     input.allowPartialToolResults,
   );
-  const instructions =
-    currentCustomerMessages === undefined
-      ? baseInstructions
-      : [...baseInstructions, CURRENT_CUSTOMER_MESSAGES_INSTRUCTION];
+  const omitDiscountLookups =
+    input.platform === "WOOCOMMERCE" &&
+    input.toolProtocol === "native" &&
+    input.executionPurpose === undefined &&
+    !!input.context &&
+    typeof input.context === "object" &&
+    "basket" in input.context &&
+    !!input.context.basket &&
+    typeof input.context.basket === "object" &&
+    asksAboutCurrentBasketCatalogueFacts(currentCustomerMessages, input.language.tag);
+  const instructions = [
+    ...baseInstructions,
+    ...(currentCustomerMessages === undefined
+      ? []
+      : [CURRENT_CUSTOMER_MESSAGES_INSTRUCTION]),
+    ...(omitDiscountLookups
+      ? ["For this basket price or availability question, use current catalogue facts for the exact basket options. Answer with the listed prices and stock that can be verified. Discount and promotion tools are outside the scope of this question. If the runner reports DISCOUNT_LOOKUP_NOT_NEEDED, continue using the verified catalogue results without retrying the call or making an offer claim."]
+      : []),
+  ];
   if (instructions.join("").length > 64000)
     throw new RunnerFailure("INVALID_INPUT", {
       stage: "preflight.validate",
@@ -306,6 +323,7 @@ export function prepareCommerceTurn(
     ...(currentCustomerMessages === undefined
       ? {}
       : { currentCustomerMessages }),
+    omitDiscountLookups,
     productContext,
     ...(input.executionPurpose
       ? { executionPurpose: input.executionPurpose }

@@ -772,6 +772,7 @@ export const CommerceResponseDispositionSchema = z
 export type CommerceResponseDisposition = z.infer<
   typeof CommerceResponseDispositionSchema
 >;
+export const MAX_COMMERCE_PRODUCT_DETAIL_SELECTIONS = 4;
 export const CommerceAnswerPresentationSelectionSchema = z.strictObject({
   productOptionSelections: z
     .array(z.strictObject({ productId: wireId, variantId: wireId.nullable() }))
@@ -779,7 +780,7 @@ export const CommerceAnswerPresentationSelectionSchema = z.strictObject({
     .optional(),
   productDetailSelections: z
     .array(z.strictObject({ productId: wireId, variantId: wireId.nullable() }))
-    .max(3)
+    .max(MAX_COMMERCE_PRODUCT_DETAIL_SELECTIONS)
     .refine(
       (selections) =>
         new Set(

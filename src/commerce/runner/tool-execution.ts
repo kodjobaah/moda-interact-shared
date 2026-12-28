@@ -27,7 +27,10 @@ import {
 } from "./observability.js";
 import type { PreparedCommerceTurn } from "./preflight.js";
 import type { CommerceTurnRuntime } from "./runtime.js";
-import { resolveToolCall } from "./tool-policy.js";
+import {
+  isDiscountLookupOutsideTurnScope,
+  resolveToolCall,
+} from "./tool-policy.js";
 import type { RunCommerceTurnInput, ModelStep } from "./types.js";
 
 export type ToolExecutionResult = {
@@ -83,6 +86,22 @@ export async function executeToolCalls(input: {
 
   toolCalls: for (const [callIndex, call] of input.step.calls.entries()) {
     input.runtime.checkCancellationAndDeadline();
+    if (
+      toolTranscript !== undefined &&
+      input.prepared.registered.has(call.name) &&
+      isDiscountLookupOutsideTurnScope(input.prepared, call.name)
+    ) {
+      toolTranscript = appendCurrentTurnTool(toolTranscript, call, {
+        kind: "runner-feedback",
+        reasonCode: "DISCOUNT_LOOKUP_NOT_NEEDED",
+      });
+      safeLog(input.logger, "debug", "commerce.turn.tool.skipped", {
+        modelStep: input.modelStep,
+        toolName: call.name,
+        reasonCode: "DISCOUNT_LOOKUP_NOT_NEEDED",
+      });
+      continue;
+    }
     if (
       remoteCalls >= input.prepared.budgets.remoteCalls &&
       hasObservedProducts(runtimeMessages) &&

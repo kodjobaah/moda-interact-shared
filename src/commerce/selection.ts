@@ -272,7 +272,7 @@ export type RecoveryReplyExecutionLimits = z.infer<
   typeof RecoveryReplyExecutionLimitsSchema
 >;
 
-/** Reserve up to three product refreshes plus one shipping/offer verification call. */
+/** Reserve up to four verification calls for product, shipping, or offer facts. */
 export function planCommerceVerificationBudget(
   totalCalls: number,
   productVerification = true,

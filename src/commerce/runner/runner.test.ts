@@ -3209,6 +3209,76 @@ const nativeStep = (step: ModelStep, id: string): ModelStep => ({
   calls: step.calls.map((call, index) => ({ ...call, id: `${id}:${index}` })),
 });
 
+for (const [question, expectDiscount] of [
+  ["Which of those items can I still buy in the exact options I picked, and what do they cost now?", false],
+  ["Do my saved basket items qualify for a discount, and what do they cost now?", true],
+  ["How much do these items cost with SAVE20?", true],
+] as const) {
+  test(`WooCommerce preserves the scope of the shopper's basket question: ${question}`, async () => {
+    const f = productResultFixture("commerce_get_product", optionBoundaryProduct());
+    f.input.platform = "WOOCOMMERCE";
+    f.input.toolProtocol = "native";
+    f.input.context = { basket: [{ productId: "22", variantId: null }] };
+    f.input.currentCustomerMessages = [{ role: "user", content: question }];
+
+    const name = "commerce_get_discount_options";
+    const discountTool = {
+      ...exampleTool,
+      name,
+      toolId: "discount-tool",
+      toolRevisionId: "discount-revision",
+    };
+    f.input.manifest.capabilities.push({
+      capabilityId: "discount-capability",
+      key: "discount-capability",
+      featureId: "feature-fixture",
+      position: 1,
+      toolDescriptor: discountTool,
+    });
+    f.input.manifest.selectedCapabilityKeys.push("discount-capability");
+    f.input.manifest.grantedTools = deduplicateTools(f.input.manifest.capabilities);
+    f.input.grant = exampleGrant(f.input.manifest);
+    let discountCalls = 0;
+    f.input.dependencies.tools.push({
+      descriptor: discountTool,
+      isAuthorized: async () => true,
+      execute: async () => {
+        discountCalls++;
+        return { contractVersion: "commerce.v1", status: "ERROR", code: "DENIED", retryable: false };
+      },
+    });
+    const steps = [
+      nativeStep({
+        calls: [...call("commerce_get_product").calls, ...call(name).calls],
+        outputTokens: 50,
+      }, "basket"),
+      nativeStep(final(expectDiscount
+        ? { ...exampleFinal, referralReason: "TOOL_REVOKED" }
+        : { ...exampleFinal, answerKind: "ANSWER", referralReason: null, replyText: "Here are the verified catalogue facts." }), "complete"),
+    ];
+    f.input.dependencies.model.invoke = async (request) => {
+      f.requests.push(request);
+      return steps[f.requests.length - 1]!;
+    };
+
+    const result = await runCommerceTurn(f.input);
+    assert.ok(result.ok, JSON.stringify(result));
+    assert.equal(result.result.referralReason, expectDiscount ? "TOOL_REVOKED" : null);
+    assert.equal(result.usage.remoteCalls, expectDiscount ? 2 : 1);
+    assert.equal(discountCalls, expectDiscount ? 1 : 0);
+    assert.equal(f.requests[0]!.tools.some((tool) => tool.name === name), expectDiscount);
+    if (!expectDiscount) {
+      const request = f.requests[1]!;
+      const transcript = readCurrentTurnTransportTranscript(request.toolTranscript);
+      assertCurrentTurnTransportObservations(transcript, request.messages);
+      assert.deepEqual(transcript.at(-1), {
+        role: "tool", callId: "basket:1", name,
+        payload: { kind: "runner-feedback", reasonCode: "DISCOUNT_LOOKUP_NOT_NEEDED" },
+      });
+    }
+  });
+}
+
 for (const [platform, outcome] of [
   ["SHOPIFY", "answer"],
   ["WOOCOMMERCE", "answer"],

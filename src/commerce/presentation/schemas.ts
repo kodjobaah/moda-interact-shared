@@ -2,6 +2,7 @@ import { CommerceProductFactSchema } from "./facts.js";
 import { z } from "zod";
 import { ModaSupportedLanguageTagSchema } from "../../internationalization.js";
 import { CommerceOptionFactSchema } from "./options.js";
+import { MAX_COMMERCE_PRODUCT_DETAIL_SELECTIONS } from "../schemas.js";
 const safeUrl = z
   .string()
   .max(2048)
@@ -85,7 +86,10 @@ export const CommerceVerifiedPresentationSchema = z
       productId: z.string().min(1).max(128),
       variantId: z.string().min(1).max(128).nullable(),
     })).max(3).optional(),
-    productFacts: z.array(CommerceProductFactSchema).max(3).default([]),
+    productFacts: z
+      .array(CommerceProductFactSchema)
+      .max(MAX_COMMERCE_PRODUCT_DETAIL_SELECTIONS)
+      .default([]),
     optionFacts: z.array(CommerceOptionFactSchema).max(3),
     requiresShipping: z.boolean().nullable(),
     policyUrl: safeUrl.refine((value) => !new URL(value).search).nullable(),

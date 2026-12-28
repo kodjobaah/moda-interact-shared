@@ -5,6 +5,7 @@ import {
   CommerceProductSchema,
   CommerceProductOptionsSchema,
   CommerceProductSelectedOptionsSchema,
+  MAX_COMMERCE_PRODUCT_DETAIL_SELECTIONS,
 } from "../schemas.js";
 import {
   CommerceProductDescriptionSchema,
@@ -45,7 +46,7 @@ export function verifyCommerceProductFacts(
         variantId: z.string().min(1).max(128).nullable(),
       }),
     )
-    .max(3)
+    .max(MAX_COMMERCE_PRODUCT_DETAIL_SELECTIONS)
     .safeParse(selection);
   if (
     !parsed.success ||
