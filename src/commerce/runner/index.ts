@@ -3,6 +3,7 @@ export {
   recoveryReplyGenerationDeadlineAt,
   RECOVERY_REPLY_DELIVERY_RESERVE_MS,
 } from "./runtime.js";
+export { DEFAULT_COMMERCE_TOOL_EXECUTION_TIMEOUT_MS } from "./preflight.js";
 export type {
   TerminalToolDescriptor,
   TerminalToolSelectionInput,

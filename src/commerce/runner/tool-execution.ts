@@ -216,18 +216,23 @@ export async function executeToolCalls(input: {
         toolName: call.name,
         attempt,
         remoteCallNumber,
+        timeoutMs: input.prepared.budgets.toolExecutionTimeoutMs,
       });
       remoteCalls += 1;
       input.onRemoteCall?.(remoteCalls);
       const raw = await input.runtime
-        .bounded((signal) => tool.execute(args.data, signal), 10000, {
-          stage: "tool.execute",
-          reasonCode: "TOOL_EXECUTION_FAILED",
-          toolName: call.name,
-          modelStep: input.modelStep,
-          attempt,
-          remoteCallNumber,
-        })
+        .bounded(
+          (signal) => tool.execute(args.data, signal),
+          input.prepared.budgets.toolExecutionTimeoutMs,
+          {
+            stage: "tool.execute",
+            reasonCode: "TOOL_EXECUTION_FAILED",
+            toolName: call.name,
+            modelStep: input.modelStep,
+            attempt,
+            remoteCallNumber,
+          },
+        )
         .catch((error: unknown) => {
           if (
             !input.source.allowPartialToolResults ||

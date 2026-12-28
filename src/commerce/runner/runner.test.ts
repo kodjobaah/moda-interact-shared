@@ -2187,6 +2187,22 @@ function productResultFixture(
   });
   return { ...f, payload };
 }
+test("product search uses the configured tool execution timeout", async () => {
+  const f = productResultFixture("commerce_search_products", optionBoundaryProduct());
+  f.input.budgets = { deadlineMs: 2_000, toolExecutionTimeoutMs: 25 };
+  let toolSignal: AbortSignal | undefined;
+  f.input.dependencies.tools[0]!.execute = async (_args, signal) => {
+    toolSignal = signal;
+    return new Promise(() => {});
+  };
+
+  const result = await runCommerceTurn(f.input);
+
+  expectFailure(result, "DEADLINE", "OPERATION_TIMEOUT");
+  assert.equal(toolSignal?.aborted, true);
+  assert.equal(f.requests.length, 1);
+});
+
 test("the recovery reply deadline keeps delivery time within the caller's turn", () => {
   const startedAt = 1000;
   assert.equal(recoveryReplyGenerationDeadlineAt(startedAt, 300_000), startedAt + 285_000);

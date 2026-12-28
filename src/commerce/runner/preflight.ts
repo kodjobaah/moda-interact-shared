@@ -42,7 +42,10 @@ export type CommerceTurnBudgets = {
   remoteCalls: number;
   deadlineMs: number;
   outputTokens: number;
+  toolExecutionTimeoutMs: number;
 };
+
+export const DEFAULT_COMMERCE_TOOL_EXECUTION_TIMEOUT_MS = 10_000;
 
 export type PreparedCommerceTurn = {
   finalizeTerminal?: TerminalDecisionPort;
@@ -186,6 +189,7 @@ export function prepareCommerceTurn(
     ...DEFAULT_COMMERCE_RUNNER_LIMITS,
     deadlineMs: 90000,
     outputTokens: 800,
+    toolExecutionTimeoutMs: DEFAULT_COMMERCE_TOOL_EXECUTION_TIMEOUT_MS,
     ...input.budgets,
   };
   // Budget policy belongs to the caller. Shared validates only that supplied
@@ -195,6 +199,7 @@ export function prepareCommerceTurn(
     "remoteCalls",
     "deadlineMs",
     "outputTokens",
+    "toolExecutionTimeoutMs",
   ] as const) {
     if (!Number.isSafeInteger(budgets[key]) || budgets[key] < 1)
       throw new RunnerFailure("INVALID_INPUT", {

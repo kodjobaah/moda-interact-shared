@@ -95,6 +95,8 @@ export type RunCommerceTurnInput = {
     remoteCalls?: number;
     deadlineMs?: number;
     outputTokens?: number;
+    /** Maximum duration of one tool execution attempt, within the turn deadline. */
+    toolExecutionTimeoutMs?: number;
   };
 };
 export type RunnerErrorCode =
