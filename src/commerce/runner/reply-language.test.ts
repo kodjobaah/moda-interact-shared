@@ -75,6 +75,29 @@ test("honors explicit preferences and skips short or budget-limited messages", a
   assert.equal(requests.length, 0);
 });
 
+test("reuses the recovery language call to classify a shopper's objective independently", async () => {
+  const { input } = fixture("fr", 0.99);
+  const message = "Ma commande a-t-elle été payée ?";
+  let calls = 0;
+  const result = await resolveShopperReplyLanguage({
+    ...input,
+    message,
+    classifyRecoveryObjective: true,
+    fallback: { tag: "fr", source: "customer-explicit" },
+    model: { async invoke(request) {
+      calls++;
+      assert.deepEqual(request.currentCustomerMessages, [{ role: "user", content: message }]);
+      return { calls: [{ name: SHOPPER_LANGUAGE_TOOL, arguments: {
+        languageTag: "fr", confidence: 0.99,
+        objective: { kind: "ORDER_OR_PAYMENT_STATUS", productSubject: null, productQuery: null },
+      } }], outputTokens: 30 };
+    } },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.language.source, "customer-explicit");
+  assert.equal(result.objective?.kind, "ORDER_OR_PAYMENT_STATUS");
+});
+
 test("keeps the established language after a weak, invalid, or unavailable classification", async () => {
   for (const [tag, confidence] of [["en", 0.8], ["xx", 0.99]] as const) {
     const { input } = fixture(tag, confidence);

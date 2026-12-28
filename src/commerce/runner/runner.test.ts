@@ -121,6 +121,25 @@ function expectFailure(
   if (reasonCode) assert.equal(result.error.diagnostic?.reasonCode, reasonCode);
 }
 
+test("checkout authority does not turn saved prices or recovery state into a model claim", async () => {
+  for (const kind of ["ORDER_OR_PAYMENT_STATUS", "FINAL_CHECKOUT_PRICE"] as const) {
+    const draft = { ...exampleFinal, answerKind: "ANSWER", referralReason: null, replyText: "Payment of GBP 100.00 is confirmed." };
+    const f = fixture([final(draft)]);
+    f.input.language = { tag: "fr", source: "customer-explicit" };
+    f.input.recoveryReply = { objective: { kind, productSubject: null, productQuery: null }, completedCheckout: false };
+    const result = await runCommerceTurn(f.input);
+    assert.ok(result.ok);
+    assert.equal(result.result.answerKind, "ANSWER");
+    assert.deepEqual(result.result.evidenceIds, []);
+    assert.deepEqual(result.result.details, {});
+    assert.doesNotMatch(result.result.replyText, /100\.00|GBP/);
+    assert.equal(result.recoveryAuthority?.controlledReply, true);
+    assert.equal(result.recoveryAuthority?.source, "SHARED_VALIDATION");
+    assert.equal(result.modelResult?.replyText, draft.replyText);
+    assert.deepEqual(f.counts(), { model: 1, tools: 0 });
+  }
+});
+
 async function fails(input: RunCommerceTurnInput, code: string) {
   const result = await runCommerceTurn(input);
   assert.equal(result.ok, false);

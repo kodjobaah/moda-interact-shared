@@ -10,6 +10,7 @@ import type {
 } from "../schemas.js";
 import type { GrantedTool, ToolDescriptor } from "../definitions.js";
 import type { StructuredLogger } from "../../logging/index.js";
+import type { RecoveryReplyAuthority, RecoveryReplyObjective } from "./recovery-reply-authority.js";
 
 export type ModelCall = { id?: string; name: string; arguments: unknown };
 /** `text` is optional so existing structured-tool invokers remain compatible. */
@@ -64,6 +65,11 @@ export type RunCommerceTurnInput = {
   allowPartialToolResults?: boolean;
   /** Trusted service context only; never copied from model or tool arguments. */
   executionPurpose?: import("../definitions.js").CommerceExecutionPurpose;
+  /** Isolated, host-attested checkout facts plus a semantic routing hint. */
+  recoveryReply?: Readonly<{
+    objective: RecoveryReplyObjective | null;
+    completedCheckout: boolean;
+  }>;
   platform?: "SHOPIFY" | "WOOCOMMERCE";
   productContext?:
     import("../product-context.js").CommerceConversationProductContext | null;
@@ -107,6 +113,9 @@ export type RunCommerceTurnResult =
       ok: true;
       productContextUpdate?: import("../product-context.js").CommerceConversationProductContext;
       result: CommerceFinalResponse;
+      recoveryAuthority?: RecoveryReplyAuthority & { controlledReply: boolean };
+      /** Application diagnostics only. This draft never reaches delivery. */
+      modelResult?: CommerceFinalResponse;
       usage: { modelSteps: number; remoteCalls: number };
     }
   | {
