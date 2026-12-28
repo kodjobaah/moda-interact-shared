@@ -3579,6 +3579,73 @@ test("product selection correction preserves a valid recovery draft and prefers 
   }
 });
 
+test("a WooCommerce recovery reply keeps its validated finalResponse when selection repair fails", async () => {
+  const pair = { productId: "22", variantId: null };
+  const draft = {
+    ...exampleFinal,
+    answerKind: "ANSWER",
+    referralReason: null,
+    replyText: "I couldn’t verify a qualifying alternative for that offer.",
+    detectedLanguageTag: "en",
+    detectedLanguageConfidence: 0.95,
+  };
+  const details = { productDetailSelections: [pair] };
+  for (const [repair, accepted] of [
+    [details, false],
+    [{ details }, true],
+  ] as const) {
+    const f = productResultFixture("commerce_search_products", {
+      ...optionBoundaryProduct(),
+      ...pair,
+    });
+    f.input.toolProtocol = "native";
+    f.input.recoveryReply = { objective: null };
+    f.input.manifest.responseContract.detailsSchema.properties = {
+      productDetailSelections: {
+        type: "array",
+        maxItems: 3,
+        items: {
+          type: "object",
+          properties: {
+            productId: { type: "string", maxLength: 128 },
+            variantId: { type: ["string", "null"], maxLength: 128 },
+          },
+          required: ["productId", "variantId"],
+          additionalProperties: false,
+        },
+      },
+    };
+    f.input.manifest.responseContractHash = digest(
+      responseContractCanonicalJson(f.input.manifest.responseContract),
+    );
+    const steps = [
+      nativeStep(call("commerce_search_products"), "verified-alternatives"),
+      nativeStep(final(draft), "structured-draft"),
+      nativeStep(final(repair), "selection-correction"),
+    ];
+    f.input.dependencies.model.invoke = async (request) => {
+      f.requests.push(request);
+      assert.ok(f.requests.length <= steps.length);
+      return steps[f.requests.length - 1]!;
+    };
+
+    const result = await runCommerceTurn(f.input);
+
+    assert.ok(result.ok, JSON.stringify(result));
+    assert.equal(result.retainedSelectionDraft, accepted ? undefined : true);
+    assert.deepEqual(result.result, accepted ? { ...draft, details } : draft);
+    assert.deepEqual(result.usage, { modelSteps: 3, remoteCalls: 1 });
+    const correction = f.requests[2]!;
+    assert.equal(correction.requiredToolName, "finalResponse");
+    assert.deepEqual(readCurrentTurnTransportTranscript(correction.toolTranscript).at(-1), {
+      role: "tool",
+      callId: "structured-draft:0",
+      name: "finalResponse",
+      payload: { kind: "runner-feedback", reasonCode: "FINAL_PRODUCT_SELECTION_MISSING" },
+    });
+  }
+});
+
 test("native WooCommerce replies repair an oversized plain draft using verified results", async () => {
   const f = productResultFixture("commerce_get_product", {
     ...optionBoundaryProduct(),

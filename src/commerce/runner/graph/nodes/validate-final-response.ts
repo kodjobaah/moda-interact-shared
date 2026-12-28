@@ -111,7 +111,7 @@ export function validateFinalResponseNode(
             ? state.pendingStep.calls[0].arguments
             : undefined;
       const draft = state.selectionRepairDraft;
-      // A selection-only correction can reuse the validated text answer. Keep
+      // A selection-only correction can reuse the validated answer. Keep
       // explicit fields intact so invalid values still fail normal validation.
       const repaired =
         draft &&
@@ -192,8 +192,8 @@ export function validateFinalResponseNode(
         );
         return {
           selectionRepairUsed: true,
-          ...(state.pendingStep.calls.length === 0 &&
-          !execution.prepared.finalizeTerminal
+          ...(!execution.prepared.finalizeTerminal &&
+          (execution.input.recoveryReply || state.pendingStep.calls.length === 0)
             ? { selectionRepairDraft: final }
             : {}),
           pendingStep: null,
