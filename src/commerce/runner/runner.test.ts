@@ -3451,6 +3451,95 @@ test("native final schema repair pairs the real invalid final call and keeps exi
   assert.deepEqual(f.requests[1]!.messages, []);
 });
 
+test("a details-only Shopify correction reuses the validated four-product answer envelope", async () => {
+  const pairs = [1, 2, 3, 4].map((n) => ({
+    productId: `gid://shopify/Product/${n}`,
+    variantId: `gid://shopify/ProductVariant/${n}`,
+  }));
+  const details = { productDetailSelections: pairs };
+  const draft = "Here are the current prices and availability for the four snowboards.";
+  const reads = nativeStep({
+    calls: pairs.map((_, index) => ({
+      name: "commerce_get_product",
+      arguments: { handle: String(index) },
+    })),
+    outputTokens: 80,
+  }, "basket");
+  for (const [correction, expectValid] of [
+    [{ details }, true],
+    [{ details, replyText: null }, false],
+    [{
+      answerKind: "REFER_TO_STORE",
+      referralReason: "UNVERIFIABLE_FACTS",
+      details: {},
+    }, false],
+  ] as const) {
+    const f = productResultFixture("commerce_get_product", null);
+    f.input.platform = "SHOPIFY";
+    f.input.toolProtocol = "native";
+    f.input.manifest.responseContract.detailsSchema.properties = {
+      productDetailSelections: {
+        type: "array",
+        maxItems: 4,
+        items: {
+          type: "object",
+          properties: {
+            productId: { type: "string", maxLength: 128 },
+            variantId: { type: ["string", "null"], maxLength: 128 },
+          },
+          required: ["productId", "variantId"],
+          additionalProperties: false,
+        },
+      },
+    };
+    f.input.manifest.responseContractHash = digest(
+      responseContractCanonicalJson(f.input.manifest.responseContract),
+    );
+    f.input.dependencies.tools[0]!.execute = async ({ handle }) => ({
+      contractVersion: "commerce.v1",
+      status: "OK",
+      data: { product: { ...optionBoundaryProduct(), ...pairs[Number(handle)]! } },
+      renderedText: "Verified product",
+    });
+    const steps = [
+      reads,
+      { calls: [], text: draft, outputTokens: 45 },
+      nativeStep(final(correction), "selection-correction"),
+    ];
+    f.input.dependencies.model.invoke = async (request) => {
+      f.requests.push(request);
+      assert.ok(f.requests.length <= steps.length);
+      return steps[f.requests.length - 1]!;
+    };
+
+    const result = await runCommerceTurn(f.input);
+    if (expectValid) {
+      assert.ok(result.ok, JSON.stringify(result));
+      assert.deepEqual(result.result, {
+        answerKind: "ANSWER",
+        replyText: draft,
+        referralReason: null,
+        detectedLanguageTag: null,
+        detectedLanguageConfidence: null,
+        evidenceIds: [],
+        details,
+      });
+      assert.deepEqual(result.usage, { modelSteps: 3, remoteCalls: 4 });
+    } else {
+      expectFailure(result, "INVALID_FINAL", "FINAL_SCHEMA_INVALID");
+    }
+    assert.equal(f.requests[2]!.requiredToolName, "finalResponse");
+    assert.deepEqual(f.requests[2]!.messages, f.requests[1]!.messages);
+    assert.deepEqual(
+      readCurrentTurnTransportTranscript(f.requests[2]!.toolTranscript).slice(-2),
+      [
+        { role: "assistant", calls: [], text: draft },
+        { role: "runner-feedback", reasonCode: "FINAL_PRODUCT_SELECTION_MISSING" },
+      ],
+    );
+  }
+});
+
 test("native WooCommerce replies repair an oversized plain draft using verified results", async () => {
   const f = productResultFixture("commerce_get_product", {
     ...optionBoundaryProduct(),

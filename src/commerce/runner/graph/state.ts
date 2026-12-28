@@ -14,6 +14,7 @@ export type CommerceRuntimeMessage = Readonly<{
 
 export const CommerceTurnGraphState = Annotation.Root({
   selectionRepairUsed: Annotation<boolean>(),
+  selectionRepairDraft: Annotation<CommerceFinalResponse | null>(),
   terminalRepairReason: Annotation<TerminalRepairReason | null>(),
   schemaRepairIssues: Annotation<readonly string[]>(),
   schemaRepairDiagnostic: Annotation<RunnerDiagnostic | null>(),
@@ -35,6 +36,7 @@ export type CommerceTurnGraphStateValue = typeof CommerceTurnGraphState.State;
 export function initialCommerceTurnGraphState(): CommerceTurnGraphStateValue {
   return {
     selectionRepairUsed: false,
+    selectionRepairDraft: null,
     terminalRepairReason: null,
     schemaRepairIssues: [],
     schemaRepairDiagnostic: null,

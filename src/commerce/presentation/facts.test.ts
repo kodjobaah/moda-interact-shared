@@ -199,8 +199,21 @@ test("recovery basket replies keep verified prices and stock without warnings ab
   assert.deepEqual(result.candidates, [result.body]);
 });
 
-test("missing-details suppression preserves disclosures about partial catalogue facts", () => {
+test("verified Shopify options do not imply absent metadata was presented", () => {
   const f = fact();
+  f.selectedOptions = [{ name: "Color", value: "Sunset" }];
+  f.description = { status: "PARTIAL", text: "" };
+  f.attributes = { status: "PARTIAL", items: [] };
+  f.options = {
+    status: "AVAILABLE",
+    items: [{ name: "Color", values: ["Ice", "Sunset"], usedForVariants: true }],
+  };
+  const availableFacts = renderCommerceProductFacts([f], "en", {
+    showMissingDetails: false,
+  });
+  assert.match(availableFacts, /Selected options:\nColor: Sunset/);
+  assert.ok(!availableFacts.includes(productFactMessages.en[1]));
+
   f.description = { status: "PARTIAL", text: "Cotton canvas" };
   const body = renderCommerceProductFacts([f], "en", { showMissingDetails: false });
   assert.match(body, /Cotton canvas/);

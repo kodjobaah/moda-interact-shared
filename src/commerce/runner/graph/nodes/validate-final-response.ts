@@ -109,8 +109,22 @@ export function validateFinalResponseNode(
           : state.pendingStep.calls.length === 1
             ? state.pendingStep.calls[0].arguments
             : undefined;
+      const draft = state.selectionRepairDraft;
+      // A selection-only correction can reuse the validated text answer. Keep
+      // explicit fields intact so invalid values still fail normal validation.
+      const repaired =
+        draft &&
+        !projected &&
+        raw &&
+        typeof raw === "object" &&
+        !Array.isArray(raw) &&
+        Object.hasOwn(raw, "details") &&
+        (!("answerKind" in raw) || raw.answerKind === "ANSWER") &&
+        Object.keys(draft).some((field) => !Object.hasOwn(raw, field))
+          ? { ...draft, ...raw }
+          : null;
       const final = validateFinalResponse({
-        raw,
+        raw: repaired ?? raw,
         prepared: execution.prepared,
         evidenceById: state.evidenceById,
         requiredReferral: state.requiredReferral,
@@ -177,6 +191,10 @@ export function validateFinalResponseNode(
         );
         return {
           selectionRepairUsed: true,
+          ...(state.pendingStep.calls.length === 0 &&
+          !execution.prepared.finalizeTerminal
+            ? { selectionRepairDraft: final }
+            : {}),
           pendingStep: null,
           finalResult: null,
           ...withOutcome({
@@ -185,6 +203,13 @@ export function validateFinalResponseNode(
           }),
         };
       }
+      if (repaired)
+        safeLog(
+          execution.logger,
+          "info",
+          "commerce.turn.final.reply_fields_restored",
+          { modelStep: state.modelSteps },
+        );
       return accept(final);
     } catch (error) {
       logModelInvalid(

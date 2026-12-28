@@ -139,17 +139,32 @@ export function renderCommerceProductFacts(
         lines.push(`${selected}:`, ...selectedLines);
       if (layout.includeOptions !== false && f.options.items.some((option) => option.values.length > 1))
         lines.push(catalogueLimitations[locale][1]);
-      const hasDetails =
-        !!f.description.text.trim() ||
-        f.attributes.items.some((a) => a.values.length) ||
-        f.options.items.some((o) => o.values.length) ||
-        selectedLines.length > 0;
-      if (!hasDetails && layout.showMissingDetails !== false)
+      const detailGroups = [
+        { status: f.description.status, visible: !!f.description.text.trim() },
+        {
+          status: f.attributes.status,
+          visible: f.attributes.items.some(
+            (attribute) => attribute.values.length > 0,
+          ),
+        },
+        {
+          status: f.options.status,
+          visible:
+            layout.includeOptions !== false &&
+            f.options.items.some((option) => option.values.length > 0),
+        },
+      ];
+      const showMissing = layout.showMissingDetails !== false;
+      if (
+        showMissing &&
+        !selectedLines.length &&
+        !detailGroups.some((group) => group.visible)
+      )
         lines.push(unavailable);
       if (
-        (hasDetails || layout.showMissingDetails !== false) &&
-        [f.description.status, f.attributes.status, f.options.status].includes(
-          "PARTIAL",
+        detailGroups.some(
+          (group) =>
+            group.status === "PARTIAL" && (showMissing || group.visible),
         )
       )
         lines.push(incomplete);
