@@ -68,6 +68,9 @@ test("places the verified checkout link once after an AI reply that copied the f
     expected.header + answer + expected.footer,
     expected.header.repeat(2) + answer + expected.footer.repeat(2),
     `${answer}\n${variables["checkout.url"]}`,
+    `${answer}\n\n**Shop:** ${variables["shop.websiteUrl"]}  \n**Return to your checkout:** ${variables["checkout.url"]}`,
+    `${answer}\n\nShop: ${variables["shop.websiteUrl"]} Return to your checkout: ${variables["checkout.url"]}`,
+    `${answer}\n\nShop: ${variables["shop.websiteUrl"]}\nReturn to your checkout:\n${variables["checkout.url"]}`,
   ]) {
     assert.deepEqual(renderPublishedRecoveryReplyBoundaries({
       ...input, body, acceptExactAiEnvelope: true,

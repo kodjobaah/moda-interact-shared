@@ -1,9 +1,5 @@
 import { ConversationPreparedProductImageSchema } from "./product-image.js";
 import {
-  resolveModaConfigurationLocale,
-  type ModaSupportedLanguageTag,
-} from "../../internationalization.js";
-import {
   RecoveryCheckoutButtonPlanSchema,
   RecoveryReplyHttpsUrlSchema,
   type RecoveryCheckoutButtonPlan,
@@ -13,28 +9,8 @@ import {
   type RecoveryMultipartDeliveryPart,
 } from "./recovery-multipart.js";
 
-const checkoutLabels: Record<ModaSupportedLanguageTag, string> = {
-  cs: "Přejít k pokladně",
-  da: "Gå til kassen",
-  de: "Zur Kasse",
-  en: "Return to checkout",
-  es: "Volver al pago",
-  fi: "Siirry kassalle",
-  fr: "Reprendre l’achat",
-  it: "Torna al checkout",
-  ja: "お会計に戻る",
-  ko: "결제로 돌아가기",
-  nb: "Gå til kassen",
-  nl: "Verder afrekenen",
-  pl: "Przejdź do kasy",
-  "pt-BR": "Voltar ao checkout",
-  "pt-PT": "Voltar ao pagamento",
-  sv: "Till kassan",
-  th: "ไปที่หน้าชำระเงิน",
-  tr: "Ödemeye dön",
-  "zh-Hans": "返回结账",
-  "zh-Hant": "返回結帳",
-};
+import { recoveryReplyLinkLabels } from "./recovery-reply-links.js";
+import { MAX_WHATSAPP_TEXT_LENGTH } from "./wrapper-render.js";
 
 type CompactReplyInput = {
   answer: string;
@@ -55,6 +31,7 @@ function compactRecoveryReplyParts(
   ).data;
   const shopUrl = RecoveryReplyHttpsUrlSchema.parse(input.shopUrl);
   const checkoutUrl = RecoveryReplyHttpsUrlSchema.parse(input.checkoutUrl);
+  const labels = recoveryReplyLinkLabels(input.locale);
   if (image) {
     const footer = Array.from(shopUrl).length <= 60 ? shopUrl : undefined;
     const button = RecoveryCheckoutButtonPlanSchema.safeParse({
@@ -64,12 +41,18 @@ function compactRecoveryReplyParts(
       body: footer ? answer : `${answer}\n\n${shopUrl}`,
       ...(footer ? { footer } : {}),
       checkoutUrl,
-      buttonLabel: checkoutLabels[resolveModaConfigurationLocale(input.locale)],
+      buttonLabel: labels.checkoutButton,
     });
     if (button.success) return [{ role: "ANSWER", plan: button.data }];
   }
   const showImage = !!image && maxDeliveryParts >= 2;
   const links = `${shopUrl}\n${checkoutUrl}`;
+  const labelledAnswer = `${answer}\n\n${labels.shop}: ${shopUrl}\n${labels.checkout}:\n${checkoutUrl}`;
+  // At the text limit, preserve the answer and both destinations.
+  const imageAnswer =
+    labelledAnswer.length <= MAX_WHATSAPP_TEXT_LENGTH
+      ? labelledAnswer
+      : `${answer}\n\n${links}`;
   return [
     ...(showImage
       ? [
@@ -89,9 +72,7 @@ function compactRecoveryReplyParts(
       plan: {
         schemaVersion: 1,
         kind: "TEXT",
-        body: showImage
-          ? `${answer}\n\n${links}`
-          : `${shopName}\n\n${answer}\n\n${links}`,
+        body: showImage ? imageAnswer : `${shopName}\n\n${answer}\n\n${links}`,
       },
     },
   ];

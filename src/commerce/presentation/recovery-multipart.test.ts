@@ -484,9 +484,18 @@ test("the body limit switches to a photo and a second bubble with the full answe
   const parts = buildCompactRecoveryReplyDeliveryPlan({ ...compactInput, answer: fullAnswer }).parts;
   assert.deepEqual(
     parts,
-    [product(""), answer(`${fullAnswer}\n\n${compactInput.shopUrl}\n${checkoutUrl}`)],
+    [product(""), answer(`${fullAnswer}\n\nShop: ${compactInput.shopUrl}\nReturn to your checkout:\n${checkoutUrl}`)],
   );
   assert.deepEqual(buildRecoveryMultipartDeliveryPlan({ parts, checkoutUrl, checkoutFooter: "FINAL_PART" }).parts, parts);
+});
+
+test("the two-bubble fallback keeps both URLs and the full answer at the text limit", () => {
+  const links = `\n\n${compactInput.shopUrl}\n${checkoutUrl}`;
+  const fullAnswer = "a".repeat(4096 - links.length);
+  assert.deepEqual(
+    buildCompactRecoveryReplyDeliveryPlan({ ...compactInput, answer: fullAnswer }).parts,
+    [product(""), answer(fullAnswer + links)],
+  );
 });
 
 test("an unavailable photo keeps the shop name, full answer and links in one message", () => {
