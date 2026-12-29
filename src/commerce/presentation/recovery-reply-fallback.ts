@@ -198,6 +198,21 @@ export function isRecoveryReplyVerificationUnavailable(code: string): boolean {
   ].includes(code);
 }
 
+/** Keep the generated response detached from publication of unverified facts. */
+export function recoveryReplyTextOnlyEnvelope(reply: CommerceFinalResponse): CommerceFinalResponse {
+  return { ...reply, details: {}, evidenceIds: [] };
+}
+
+export function isRecoverableRecoveryFactVerificationFailure(code: string): boolean {
+  return isRecoveryReplyVerificationUnavailable(code) || [
+    "UNOBSERVED_SELECTION",
+    "MISSING_VERIFIED_PRODUCT_SELECTION",
+    "PRODUCT_INVALID",
+    "CURRENT_POLICY_UNAVAILABLE",
+    "BASKET_ADMISSION_NOT_EVALUATED",
+  ].includes(code);
+}
+
 export function isRecoverableRecoveryRunnerFailure(
   code: string,
   reasonCode?: string,

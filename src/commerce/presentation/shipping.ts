@@ -1,4 +1,48 @@
-import type { CommerceShippingInformation } from "../index.js";
+import { canonicalJson } from "../canonical-json.js";
+import { isCommerceShippingObservationForSelection } from "../recommendation-selection.js";
+import { CommerceShippingInformationSchema, type CommerceShippingInformation } from "../schemas.js";
+
+type ShippingSelection = Readonly<{ productId: string | null; variantId: string | null }>;
+type ShippingProvider = CommerceShippingInformation["provider"];
+
+export type RecoveryShippingEvidence = Readonly<{
+  selection: ShippingSelection;
+  observation: CommerceShippingInformation;
+}>;
+
+export function resolveRecoveryShippingEvidence(input: {
+  selection?: ShippingSelection;
+  disposition?: string;
+  provider: ShippingProvider;
+  observations: readonly Readonly<{ arguments: Readonly<Record<string, unknown>>; output: unknown }>[];
+}): RecoveryShippingEvidence | undefined {
+  const selection = input.selection ?? (input.disposition === "SHIPPING_INFORMATION_UNVERIFIED"
+    ? { productId: null, variantId: null }
+    : undefined);
+  if (!selection) return;
+  const key = canonicalJson(selection);
+  const observed = [...input.observations].reverse().find(
+    (entry) => canonicalJson(entry.arguments) === key,
+  );
+  if (!observed || !isCommerceShippingObservationForSelection({
+    selection,
+    observation: observed.output,
+    provider: input.provider,
+  })) return;
+  return { selection, observation: CommerceShippingInformationSchema.parse(observed.output) };
+}
+
+export function verifyRefreshedRecoveryShipping(
+  evidence: RecoveryShippingEvidence,
+  refreshed: CommerceShippingInformation,
+): ShippingPresentation | undefined {
+  if (!isCommerceShippingObservationForSelection({
+    selection: evidence.selection,
+    observation: refreshed,
+    provider: evidence.observation.provider,
+  })) return;
+  return selectShippingPresentation({ ...evidence, refreshed });
+}
 
 export type ShippingPresentation = Readonly<{
   requiresShipping: boolean | null;
@@ -26,7 +70,7 @@ function safeAvailablePolicyUrl(
 }
 
 export function selectShippingPresentation(input: {
-  selection: Readonly<{ productId: string | null; variantId: string | null }>;
+  selection: ShippingSelection;
   observation: CommerceShippingInformation | null;
   refreshed: CommerceShippingInformation | null;
 }): ShippingPresentation {

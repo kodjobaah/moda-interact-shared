@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ConversationMediaDeliveryPlanSchema } from "./brand-image.js";
 import { stableJson, type PresentationDigest } from "./wrapper-projection.js";
 import { MAX_RECOVERY_REPLY_DELIVERY_PARTS } from "../selection.js";
+import { RecoveryCheckoutButtonPlanSchema, RecoveryReplyHttpsUrlSchema } from "./recovery-checkout-button.js";
 
 /** Bounded transport fanout for one logical recovery reply, not extra billing units. */
 export const MAX_RECOVERY_PRODUCT_PHOTOS = 3 as const;
@@ -36,7 +37,7 @@ export const RecoveryMultipartDeliveryPartSchema = z
   .discriminatedUnion("role", [
     z.strictObject({ role: z.literal("HEADER"), plan: HeaderPlanSchema }),
     z.strictObject({ role: z.literal("PRODUCT"), plan: ProductPlanSchema }),
-    z.strictObject({ role: z.literal("ANSWER"), plan: AnswerPlanSchema }),
+    z.strictObject({ role: z.literal("ANSWER"), plan: z.union([AnswerPlanSchema, RecoveryCheckoutButtonPlanSchema]) }),
   ])
   .superRefine(({ plan }, context) => {
     const captionlessProduct = plan.kind === "IMAGE" && plan.body === "";
@@ -57,6 +58,7 @@ const allowedOrders = new Set([
   "HEADER",
   "ANSWER",
   "HEADER,ANSWER",
+  "PRODUCT,ANSWER",
   "HEADER,PRODUCT",
   "HEADER,PRODUCT,ANSWER",
 ]);
@@ -81,6 +83,8 @@ export const RecoveryMultipartDeliveryPlanSchema = z
       (part) => part.plan.kind === "BRAND_IMAGE",
     )?.plan;
     const product = value.parts.find(({ plan }) => plan.kind === "IMAGE")?.plan;
+    if (value.parts.length !== 1 && value.parts.some(({ plan }) => plan.kind === "CTA_URL"))
+      context.addIssue({ code: "custom", path: ["parts"], message: "RECOVERY_CTA_MUST_BE_SINGLE_PART" });
     if (
       brand?.kind === "BRAND_IMAGE" &&
       product?.kind === "IMAGE" &&
@@ -96,21 +100,6 @@ export type RecoveryMultipartDeliveryPlan = z.infer<
   typeof RecoveryMultipartDeliveryPlanSchema
 >;
 
-const CheckoutUrlSchema = z
-  .string()
-  .min(1)
-  .max(2048)
-  .refine((value) => {
-    if (/[\x00-\x20\x7f]/.test(value)) return false;
-    try {
-      const url = new URL(value);
-      return (
-        url.protocol === "https:" && !url.username && !url.password && !url.hash
-      );
-    } catch {
-      return false;
-    }
-  }, "RECOVERY_CHECKOUT_URL_INVALID");
 function invalidFooter(): never {
   throw Object.assign(new Error("RECOVERY_CHECKOUT_FOOTER_INVALID"), {
     code: "RECOVERY_CHECKOUT_FOOTER_INVALID",
@@ -122,13 +111,15 @@ export function parseRecoveryMultipartDeliveryPlan(
   checkoutUrl: string,
   checkoutFooter: "EACH_PART" | "FINAL_PART" = "EACH_PART",
 ): RecoveryMultipartDeliveryPlan {
-  const url = CheckoutUrlSchema.parse(checkoutUrl);
+  const url = RecoveryReplyHttpsUrlSchema.parse(checkoutUrl);
   const plan = RecoveryMultipartDeliveryPlanSchema.parse(raw);
   const partsWithRequiredFooter =
     checkoutFooter === "FINAL_PART" ? plan.parts.slice(-1) : plan.parts;
   if (
     partsWithRequiredFooter.some(
-      (part) => part.plan.body !== url && !part.plan.body.endsWith(`\n${url}`),
+      ({ plan }) => plan.kind === "CTA_URL"
+        ? plan.checkoutUrl !== url
+        : plan.body !== url && !plan.body.endsWith(`\n${url}`),
     )
   )
     invalidFooter();

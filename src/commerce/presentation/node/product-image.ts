@@ -27,6 +27,13 @@ import { createShopBrandPublicMediaProbe } from "./public-probe.js";
 import { isPublicIpAddress } from "./network-policy.js";
 import { verifyEncodedBrandImage } from "./metadata-verifier.js";
 import { MAX_RECOVERY_PRODUCT_PHOTOS } from "../recovery-multipart.js";
+import {
+  loadProductRowLogo,
+  renderBrandedProductRow,
+  type ConversationProductImageBranding,
+} from "./product-row-branding.js";
+
+export type { ConversationProductImageBranding } from "./product-row-branding.js";
 
 export type ConversationProductImageOmission =
   | "CONFIGURATION_UNAVAILABLE"
@@ -54,6 +61,7 @@ export type ConversationProductImagePreparation =
 export type ConversationProductImagePreparationInput = {
   source: ConversationProductImageSource;
   additionalSources?: readonly ConversationProductImageSource[];
+  branding?: ConversationProductImageBranding;
   publicOrigin: string;
   signal?: AbortSignal;
   /** Original turn deadline in epoch milliseconds. A caller may instead supply an already bounded child signal. */
@@ -280,6 +288,16 @@ export async function prepareConversationProductImage(
     stage = "SOURCE";
     const fetcher =
       deps.fetcher ?? createSafeImageFetcher({ timeoutMs: maxBudgetMs });
+    let logo: ReturnType<typeof loadProductRowLogo> | null = null;
+    if (input.branding?.logo) {
+      const logoSignal = AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(Math.max(1, Math.min(1200, Math.floor(budget * 0.35)))),
+      ]);
+      logo = loadProductRowLogo(input.branding.logo, source.data.shopId, (url) =>
+        bounded(() => fetcher.fetch(url, logoSignal), logoSignal),
+      );
+    }
     const transformer =
       deps.transformer ?? createOutreachProductImageTransformer();
     let readySources = sources;
@@ -332,6 +350,16 @@ export async function prepareConversationProductImage(
                 ),
               controller.signal,
             );
+    }
+    checkDeadline();
+    if (input.branding) {
+      stage = "TRANSFORM";
+      const { shopName } = input.branding;
+      const verifiedLogo = await logo;
+      image = await bounded(
+        () => renderBrandedProductRow(image, shopName, verifiedLogo, controller.signal),
+        controller.signal,
+      );
     }
     checkDeadline();
     const primary = readySources[0]!;

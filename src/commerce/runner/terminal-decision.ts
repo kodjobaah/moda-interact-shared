@@ -54,6 +54,7 @@ export type TerminalDecisionResult =
       kind: "decision";
       binding: TerminalDecisionBinding;
       value: unknown;
+      retainedSelectionDraft?: true;
     }>
   | Readonly<{
       kind: "invalid";
@@ -241,7 +242,7 @@ export function projectTerminalDecision(input: {
   allowedToolNames: readonly string[];
   digest: Digest;
   runtime: Pick<CommerceTurnRuntime, "checkCancellationAndDeadline">;
-}): unknown {
+}): { value: unknown; retainedSelectionDraft?: true } {
   input.runtime.checkCancellationAndDeadline();
   const stepBefore = canonicalJson(input.step),
     calls = readTerminalCalls(
@@ -308,7 +309,8 @@ export function projectTerminalDecision(input: {
     );
   if (
     !object(result) ||
-    !only(result, ["kind", "binding", "value"]) ||
+    !only(result, ["kind", "binding", "value", "retainedSelectionDraft"]) ||
+    (Object.hasOwn(result, "retainedSelectionDraft") && result.retainedSelectionDraft !== true) ||
     result.binding !== binding ||
     result.kind !== "decision" ||
     !Object.hasOwn(result, "value")
@@ -321,7 +323,10 @@ export function projectTerminalDecision(input: {
         stage: "final.validate",
         reasonCode: "TERMINAL_DECISION_TOO_LARGE",
       });
-    return immutableTerminalSnapshot(result.value);
+    return {
+      value: immutableTerminalSnapshot(result.value),
+      ...(result.retainedSelectionDraft === true ? { retainedSelectionDraft: true } : {}),
+    };
   } catch (error) {
     if (error instanceof RunnerFailure && error.code === "BUDGET_EXHAUSTED")
       throw error;

@@ -66,12 +66,17 @@ test("places the verified checkout link once after an AI reply that copied the f
   for (const body of [
     copied,
     expected.header + answer + expected.footer,
+    expected.header.repeat(2) + answer + expected.footer.repeat(2),
     `${answer}\n${variables["checkout.url"]}`,
   ]) {
     assert.deepEqual(renderPublishedRecoveryReplyBoundaries({
       ...input, body, acceptExactAiEnvelope: true,
     }), expected);
   }
+  const authored = `  ${answer}\n`;
+  assert.deepEqual(renderPublishedRecoveryReplyBoundaries({
+    ...input, body: authored, acceptExactAiEnvelope: true,
+  }), { ...expected, body: authored });
   const productLink = `${variables["shop.websiteUrl"]}/album`;
   assert.deepEqual(renderPublishedRecoveryReplyBoundaries({
     ...input, body: productLink, acceptExactAiEnvelope: true,

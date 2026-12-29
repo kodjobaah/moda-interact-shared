@@ -125,8 +125,7 @@ export async function runCommerceTurn(
           transcript: state.toolTranscript,
         })
       : undefined;
-    const replacement = decision?.replyText;
-    const controlledReply = replacement !== undefined;
+    const controlledReply = decision?.replyText !== undefined;
     const recoveryAuthority: Extract<RunCommerceTurnResult, { ok: true }>["recoveryAuthority"] = input.recoveryReply
       ? state.requiredReferral ? {
           objective: objective?.kind ?? "UNCLASSIFIED",
@@ -146,7 +145,6 @@ export async function runCommerceTurn(
       safeLog(logger, "info", "commerce.turn.recovery.authority", recoveryAuthority);
     const delivered = controlledReply ? {
       ...generated,
-      replyText: replacement,
       evidenceIds: [],
       details: {},
     } : generated;
@@ -258,3 +256,5 @@ export {
   resolvedShopperLanguageInstruction,
   SHOPPER_LANGUAGE_TOOL,
 } from "./reply-language.js";
+
+export { makeRecoveryTerminalFinalizer } from "./recovery-terminal-finalizer.js";

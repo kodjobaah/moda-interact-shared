@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   MAX_RECOVERY_DELIVERY_PARTS,
+  buildCompactRecoveryReplyDeliveryPlan,
+  buildRecoveryCheckoutButtonPayload,
   RecoveryMultipartDeliveryPartSchema,
   RecoveryMultipartDeliveryPlanSchema,
   buildRecoveryMultipartDeliveryPlan,
@@ -122,11 +124,11 @@ test("places the checkout footer only after the answer for every ordered part li
     ],
   );
   assert.deepEqual(
-    buildOrdered([orderedHeader, ...recoveryReplyBodyParts(boundaries, row, 2)])
+    buildOrdered(recoveryReplyBodyParts(boundaries, row, 2))
       .parts.map(({ role, plan }) => [role, plan.body]),
     [
-      ["HEADER", boundaries.header],
-      ["ANSWER", `Verified answer${footer}`],
+      ["PRODUCT", ""],
+      ["ANSWER", boundaries.header + boundaries.body + footer],
     ],
   );
   assert.deepEqual(buildOrdered(recoveryReplyBodyParts(boundaries, row, 1)).parts, [
@@ -429,4 +431,77 @@ test("all previously valid orders preserve exact serialized bytes and digest inp
       hash(stableJson(original)),
     );
   }
+});
+
+const compactInput = {
+  shopName: "Example shop",
+  shopUrl: "https://shop.example",
+  checkoutUrl,
+  answer: "Orders ship in 3–5 working days.",
+  locale: "en",
+  image: productImage,
+  maxDeliveryParts: 2,
+};
+
+test("a single WhatsApp bubble contains the photo, full answer, shop link and original checkout destination", () => {
+  const parts = buildCompactRecoveryReplyDeliveryPlan(compactInput).parts;
+  assert.equal(parts.length, 1);
+  const plan = parts[0]!.plan;
+  assert.equal(plan.kind, "CTA_URL");
+  assert.deepEqual(
+    buildRecoveryCheckoutButtonPayload(plan),
+    {
+      messaging_product: "whatsapp",
+      type: "interactive",
+      interactive: {
+        type: "cta_url",
+        header: { type: "image", image: { link: productImage.publicUrl } },
+        body: { text: compactInput.answer },
+        footer: { text: compactInput.shopUrl },
+        action: { name: "cta_url", parameters: { display_text: "Return to checkout", url: checkoutUrl } },
+      },
+    },
+  );
+  assert.deepEqual(build(parts).parts, parts);
+  assert.throws(() => buildRecoveryMultipartDeliveryPlan({
+    parts,
+    checkoutUrl: "https://other.example/checkout",
+  }));
+});
+
+test("an address that exceeds the footer allowance follows the answer inside the body", () => {
+  const shopUrl = `https://shop.example/${"a".repeat(60)}`;
+  const [part] = buildCompactRecoveryReplyDeliveryPlan({ ...compactInput, shopUrl }).parts;
+  assert.equal(part!.plan.kind, "CTA_URL");
+  assert.equal(part!.plan.footer, undefined);
+  assert.equal(part!.plan.body, `${compactInput.answer}\n\n${shopUrl}`);
+});
+
+test("the body limit switches to a photo and a second bubble with the full answer and both links", () => {
+  const answerAtLimit = "a".repeat(1024);
+  assert.equal(buildCompactRecoveryReplyDeliveryPlan({ ...compactInput, answer: answerAtLimit }).parts.length, 1);
+  const fullAnswer = answerAtLimit + "b";
+  const parts = buildCompactRecoveryReplyDeliveryPlan({ ...compactInput, answer: fullAnswer }).parts;
+  assert.deepEqual(
+    parts,
+    [product(""), answer(`${fullAnswer}\n\n${compactInput.shopUrl}\n${checkoutUrl}`)],
+  );
+  assert.deepEqual(buildRecoveryMultipartDeliveryPlan({ parts, checkoutUrl, checkoutFooter: "FINAL_PART" }).parts, parts);
+});
+
+test("an unavailable photo keeps the shop name, full answer and links in one message", () => {
+  const parts = buildCompactRecoveryReplyDeliveryPlan({ ...compactInput, image: undefined }).parts;
+  assert.deepEqual(parts, [
+    answer(`Example shop\n\n${compactInput.answer}\n\n${compactInput.shopUrl}\n${checkoutUrl}`),
+  ]);
+});
+
+test("invalid optional media keeps the original model reply and links", () => {
+  const plan = buildCompactRecoveryReplyDeliveryPlan({
+    ...compactInput,
+    image: { ...productImage, objectKey: "unprepared-photo" },
+  });
+  assert.deepEqual(plan.parts, [
+    answer(`Example shop\n\n${compactInput.answer}\n\n${compactInput.shopUrl}\n${checkoutUrl}`),
+  ]);
 });

@@ -9,6 +9,7 @@ import {
 } from "../../tool-transcript.js";
 import { hasCommerceAcceptedProductSelection } from "../../../recommendation-selection.js";
 import type { CommerceFinalResponse } from "../../../response.js";
+import { recoveryReplyTextOnlyEnvelope } from "../../../presentation/recovery-reply-fallback.js";
 import {
   hasObservedProducts,
   productSelectionFields,
@@ -16,6 +17,7 @@ import {
 } from "../../product-selection.js";
 import { RunnerFailure } from "../../failure.js";
 import { validateFinalResponse } from "../../final-response.js";
+import { retainReplyAfterFinalValidation } from "../../recovery-terminal-reply.js";
 import { logModelInvalid, safeLog } from "../../observability.js";
 import { safeReferralText } from "../../safe-referral-text.js";
 import type { CommerceTurnGraphExecution } from "../graph.js";
@@ -81,7 +83,7 @@ export function validateFinalResponseNode(
       // repeating potentially unsupported claims from the model.
       // The same pinned final schema validates both resulting envelopes.
       const projected = state.terminalProjection;
-      const raw = projected
+      const terminal = projected
         ? projectTerminalDecision({
             port: execution.prepared.finalizeTerminal!,
             step: state.pendingStep,
@@ -95,6 +97,9 @@ export function validateFinalResponseNode(
             digest: execution.input.dependencies.digest,
             runtime: execution.runtime,
           })
+        : undefined;
+      const raw = terminal
+        ? terminal.value
         : state.pendingStep.calls.length === 0
           ? {
               answerKind: state.requiredReferral ? "REFER_TO_STORE" : "ANSWER",
@@ -124,7 +129,7 @@ export function validateFinalResponseNode(
         Object.keys(draft).some((field) => !Object.hasOwn(raw, field))
           ? { ...draft, ...raw }
           : null;
-      const final = validateFinalResponse({
+      const validation = {
         raw: repaired ?? raw,
         prepared: execution.prepared,
         evidenceById: state.evidenceById,
@@ -134,7 +139,31 @@ export function validateFinalResponseNode(
         languageSource: execution.input.language.source,
         checkCancellationAndDeadline:
           execution.runtime.checkCancellationAndDeadline,
-      });
+      };
+      let final: CommerceFinalResponse;
+      try {
+        final = validateFinalResponse(validation);
+      } catch (error) {
+        const retained =
+          execution.input.recoveryReply && execution.prepared.finalizeTerminal
+            ? retainReplyAfterFinalValidation(error, validation)
+            : undefined;
+        if (!retained) throw error;
+        return { ...accept(retained), retainedSelectionDraft: true };
+      }
+      if (terminal?.retainedSelectionDraft) {
+        if (
+          !execution.input.recoveryReply ||
+          state.requiredReferral ||
+          final.answerKind !== "ANSWER" ||
+          final.evidenceIds.length ||
+          Object.keys(final.details).length
+        ) throw new RunnerFailure("INVALID_FINAL", {
+          stage: "final.validate",
+          reasonCode: "TERMINAL_DECISION_INVALID",
+        });
+        return { ...accept(final), retainedSelectionDraft: true };
+      }
       validationPhase = "selection";
       const selectionFields = productSelectionFields(
         execution.prepared.response,
@@ -155,6 +184,11 @@ export function validateFinalResponseNode(
         observedProducts &&
         !selected
       ) {
+        if (execution.input.recoveryReply && execution.prepared.finalizeTerminal) {
+          const retained = execution.prepared.finalSchema.safeParse(recoveryReplyTextOnlyEnvelope(final));
+          if (retained.success)
+            return { ...accept(retained.data), retainedSelectionDraft: true };
+        }
         if (
           !state.terminalProjection &&
           !execution.prepared.finalizeTerminal &&

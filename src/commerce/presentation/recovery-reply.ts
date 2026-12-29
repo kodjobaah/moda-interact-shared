@@ -171,10 +171,17 @@ function stripRepeatedReplyFrame(
   footer: string,
   variables: RecoveryReplyVariables,
 ): string {
-  // Match boundaries against this shop's published frame in its selected locale.
-  let answer = `\n${body.trim()}\n`;
+  // Keep the final line break so adjacent copies can share the same boundary.
+  const original = body.trim();
+  let answer = `\n${original}\n`;
   for (const section of [header.trim(), footer.trim()]) {
-    if (section) answer = answer.replaceAll(`\n${section}\n`, "\n");
+    if (!section) continue;
+    const framed = `\n${section}\n`;
+    let offset = answer.indexOf(framed);
+    while (offset !== -1) {
+      answer = answer.slice(0, offset) + answer.slice(offset + framed.length - 1);
+      offset = answer.indexOf(framed);
+    }
   }
   const urlPattern = /https?:\/\/[^\s<>"`]+/gu;
   const isFrameLink = (url: string) =>
@@ -215,9 +222,10 @@ function stripRepeatedReplyFrame(
       while (index + 1 < replyLines.length && !replyLines[index + 1]?.trim()) index++;
     }
   }
-  return bodyLines.join("\n")
+  const cleaned = bodyLines.join("\n")
     .replace(urlPattern, (url) => isFrameLink(url) ? "" : url)
     .trim();
+  return cleaned && cleaned === original ? body : cleaned;
 }
 
 /** Derive the physical parts from the same authored renderer as the logical reply. */
@@ -327,8 +335,10 @@ export function recoveryReplyBodyParts(
   maxDeliveryParts = DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
 ): RecoveryMultipartDeliveryPart[] {
   const answer = boundaries.body + boundaries.footer;
+  const includeProductRow = maxDeliveryParts >= 2 && productRow?.kind === "IMAGE";
+  const foldHeader = maxDeliveryParts === 1 || (maxDeliveryParts === 2 && includeProductRow);
   return [
-    ...(maxDeliveryParts >= 3 && productRow?.kind === "IMAGE"
+    ...(includeProductRow
       ? [
           {
             role: "PRODUCT" as const,
@@ -341,7 +351,7 @@ export function recoveryReplyBodyParts(
       plan: {
         schemaVersion: 1,
         kind: "TEXT",
-        body: maxDeliveryParts === 1 ? boundaries.header + answer : answer,
+        body: foldHeader ? boundaries.header + answer : answer,
       },
     },
   ];
