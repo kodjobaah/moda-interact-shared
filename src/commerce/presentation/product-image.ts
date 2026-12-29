@@ -1,13 +1,9 @@
 import { z } from "zod";
-import {
-  CommerceProductSchema,
-  productBelongsToDomain,
-  type CommerceProduct,
-} from "../schemas.js";
+import { CommerceProductSchema } from "../schemas.js";
 import { stableJson, type PresentationDigest } from "./wrapper-projection.js";
 const BoundId = z.string().min(1).max(256);
 const Sha256 = z.string().regex(/^[a-f0-9]{64}$/);
-const HttpsUrl = z
+export const ProductImageHttpsUrl = z
   .string()
   .max(2048)
   .url()
@@ -54,7 +50,7 @@ export const ConversationProductImageSourceSchema = z.strictObject({
   platform: Platform,
   productId: CommerceProductSchema.shape.productId,
   variantId: CommerceProductSchema.shape.variantId,
-  sourceUrl: HttpsUrl,
+  sourceUrl: ProductImageHttpsUrl,
 });
 export type ConversationProductImageSource = z.infer<
   typeof ConversationProductImageSourceSchema
@@ -67,7 +63,7 @@ export const ConversationPreparedProductImageSchema = z
     variantId: CommerceProductSchema.shape.variantId,
     /** All tiles in a product row, in display order. Older images have one identity. */
     productPairs: Pairs.refine((pairs) => pairs.length >= 2).optional(),
-    publicUrl: HttpsUrl,
+    publicUrl: ProductImageHttpsUrl,
     objectKey: z
       .string()
       .max(300)
@@ -161,7 +157,7 @@ export function chooseConversationProductImageSource(input: {
   if (!first) return { kind: "OMITTED", reason: "NO_PRESENTED_PRODUCT" };
   const product = verifiedProducts.products.find((p) => key(p) === key(first));
   if (!product) return { kind: "OMITTED", reason: "PRODUCT_NOT_VERIFIED" };
-  const image = HttpsUrl.safeParse(product.imageUrl);
+  const image = ProductImageHttpsUrl.safeParse(product.imageUrl);
   if (!image.success) return { kind: "OMITTED", reason: "NO_PRODUCT_IMAGE" };
   return ConversationProductImageSourceSchema.parse({
     kind: "SOURCE",
@@ -183,74 +179,6 @@ export function chooseConversationProductRowSources(
     });
     return source.kind === "SOURCE" ? [source] : [];
   });
-}
-
-/** Prefer saved basket photos when the reply has no usable product image. */
-export async function resolveRecoveryReplyBasketPhoto(input: {
-  hasPresentedProducts: boolean;
-  basket: readonly unknown[];
-  savedAt?: string;
-  shopId: string;
-  shopDomain: string;
-  platform: ConversationVerifiedProducts["platform"];
-  readProduct?: (
-    pair: ConversationProductPair,
-  ) => Promise<CommerceProduct | null | undefined>;
-}) {
-  if (input.hasPresentedProducts) return;
-  const lines = new Map<string, { pair: ConversationProductPair; saved?: CommerceProduct }>();
-  for (const item of input.basket) {
-    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
-    const line = item as Record<string, unknown>;
-    const pair = ConversationProductPairSchema.safeParse({
-      productId: line.productId,
-      variantId: line.variantId ?? null,
-    });
-    if (!pair.success) continue;
-    const identity = key(pair.data);
-    if (lines.get(identity)?.saved) continue;
-    const saved = HttpsUrl.safeParse(line.imageUrl);
-    const product = saved.success && input.savedAt
-      ? CommerceProductSchema.safeParse({
-          ...pair.data,
-          title: typeof line.title === "string" && line.title.trim()
-            ? line.title.trim().slice(0, 512)
-            : pair.data.productId,
-          imageUrl: saved.data,
-          observedAt: input.savedAt,
-          url: null,
-          available: null,
-          unitPrice: null,
-          currency: null,
-          productType: null,
-          vendor: null,
-        })
-      : undefined;
-    lines.set(identity, {
-      pair: pair.data,
-      ...(product?.success ? { saved: product.data } : {}),
-    });
-  }
-  const verified = (products: CommerceProduct[]) => ({
-    displayedPairs: products.map(({ productId, variantId }) => ({ productId, variantId })),
-    verifiedProducts: { shopId: input.shopId, platform: input.platform, products },
-  });
-  for (const { saved } of lines.values()) {
-    if (saved) return verified([saved]);
-  }
-  if (!input.readProduct) return;
-  for (const [identity, { pair }] of lines) {
-    // An undefined read signals that further reads cannot be made on this turn.
-    const product = await input.readProduct(pair).catch(() => null);
-    if (product === undefined) return;
-    if (
-      !product ||
-      key(product) !== identity ||
-      !productBelongsToDomain(product, input.shopDomain)
-    )
-      continue;
-    if (HttpsUrl.safeParse(product.imageUrl).success) return verified([product]);
-  }
 }
 
 export type ConversationMediaOmission =
