@@ -21,6 +21,8 @@ export * from "./product-image.js";
 export * from "./brand-image.js";
 
 export * from "./recovery-multipart.js";
+export * from "./recovery-checkout-button.js";
+export * from "./compact-recovery-reply.js";
 
 export * from "./common-recovery-layout.js";
 export * from "./recovery-reply.js";

@@ -210,6 +210,33 @@ test("repairable terminal failures get one completion-only correction within the
   }
 });
 
+test("recovery keeps the model reply when the runner cannot confirm its evidence", async () => {
+  const f = fixture();
+  const replyText = "The delivery estimate depends on your area.";
+  f.input.recoveryReply = { objective: null };
+  f.input.dependencies.finalizeTerminal = {
+    ...f.port,
+    project: (request) => ({
+      kind: "decision",
+      binding: request.binding,
+      value: {
+        ...exampleFinal,
+        answerKind: "ANSWER",
+        referralReason: null,
+        replyText,
+        evidenceIds: ["a".repeat(64)],
+      },
+    }),
+  };
+
+  const result = await runCommerceTurn(f.input);
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.equal(result.retainedSelectionDraft, true);
+  assert.equal(result.result.replyText, replyText);
+  assert.deepEqual(result.result.evidenceIds, []);
+  assert.equal(f.requests.length, 2);
+});
+
 test("raw native journal never contains canonical projection arguments", async () => {
   const f = fixture();
   f.input.dependencies.model.invoke = async (request) => {

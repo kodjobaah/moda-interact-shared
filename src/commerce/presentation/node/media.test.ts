@@ -595,3 +595,73 @@ test("a slow transport factory cannot start storage I/O after the remaining budg
   assert.equal(heads, 0);
   assert.equal(h.t.closes, 1);
 });
+
+test("the product photo has the shop name on the logo row even when the logo fails to load", async () => {
+  const png = (background: string) =>
+    sharp({ create: { width: 1125, height: 600, channels: 3, background } })
+      .png()
+      .toBuffer();
+  const [logoBytes, photoBytes] = await Promise.all([png("#ff0000"), png("#00b020")]);
+  const contentSha256 = hash(logoBytes);
+  const objectKey = `shop-brands/merchant.example/logo/sha256-${contentSha256}.png`;
+  const logo = {
+    schemaVersion: 1,
+    origin: {
+      kind: "SHOP_BRAND",
+      shopId: source.shopId,
+      shopDomain: "merchant.example",
+      role: "LOGO",
+      sourceGeneration: 1,
+      sourceFingerprint: `sha256:${"a".repeat(64)}`,
+    },
+    status: "READY",
+    kind: "R2_DERIVATIVE",
+    publicOrigin: "https://media.example",
+    publicUrl: `https://media.example/${objectKey}`,
+    objectKey,
+    contentSha256,
+    contentType: "image/png",
+    sizeBytes: logoBytes.length,
+    width: 1125,
+    height: 600,
+    verifiedAt: "2026-12-28T12:00:00Z",
+  } as const;
+
+  for (const logoAvailable of [true, false]) {
+    let rendered: Buffer | undefined;
+    const result = await prepareConversationProductImage(
+      {
+        source,
+        publicOrigin: "https://preview.example",
+        branding: { shopName: "Example shop", logo },
+        previewStorage: async (bytes) => {
+          rendered = bytes;
+          return "https://preview.example/reply.jpg";
+        },
+      },
+      {
+        fetcher: {
+          fetch: async (url) => {
+            if (url === logo.publicUrl && !logoAvailable) throw new Error("Logo unavailable");
+            return {
+              bytes: url === logo.publicUrl ? logoBytes : photoBytes,
+              declaredContentType: "image/png",
+            };
+          },
+        },
+      },
+    );
+    assert.equal(result.kind, "READY");
+    if (!rendered) throw new Error("Missing branded product photo");
+    const [logoPixel, text, productPixel] = await Promise.all(
+      [
+        { left: 70, top: 55, width: 1, height: 1 },
+        { left: logoAvailable ? 144 : 26, top: 24, width: 312, height: 72 },
+        { left: 550, top: 300, width: 1, height: 1 },
+      ].map((region) => sharp(rendered).extract(region).raw().toBuffer()),
+    );
+    assert.ok(logoAvailable ? logoPixel![0]! > 190 && logoPixel![1]! < 50 : logoPixel![0] === logoPixel![1]);
+    assert.ok(text!.some((channel) => channel < 100));
+    assert.ok(productPixel![0]! < 50 && productPixel![1]! > 130);
+  }
+});
