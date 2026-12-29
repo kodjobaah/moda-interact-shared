@@ -14,6 +14,7 @@ import {
   type RecoveryReplyLayouts,
 } from "../selection.js";
 import type { RecoveryMultipartDeliveryPart } from "./recovery-multipart.js";
+import { recoveryReplyLinkLabels } from "./recovery-reply-links.js";
 import type {
   PreparedWrapper,
   VerifiedWrapperContext,
@@ -170,6 +171,7 @@ function stripRepeatedReplyFrame(
   header: string,
   footer: string,
   variables: RecoveryReplyVariables,
+  locale: string,
 ): string {
   // Keep the final line break so adjacent copies can share the same boundary.
   const original = body.trim();
@@ -186,6 +188,19 @@ function stripRepeatedReplyFrame(
   const urlPattern = /https?:\/\/[^\s<>"`]+/gu;
   const isFrameLink = (url: string) =>
     url === variables["checkout.url"] || url === variables["shop.websiteUrl"];
+
+  const linkLabels = recoveryReplyLinkLabels(locale);
+  const normalizeLabel = (label: string) =>
+    label.replace(/[*_]/gu, "").replace(/[:：]\s*$/u, "").trim().toLowerCase();
+  const linkLabelsByUrl = new Map([
+    [variables["shop.websiteUrl"], [linkLabels.shop, "Shop", "Visit our shop"]],
+    [
+      variables["checkout.url"],
+      [linkLabels.checkout, linkLabels.checkoutButton, "Return to your checkout", "Return to checkout", "Checkout"],
+    ],
+  ]);
+  const isLinkLabel = (label: string, url: string) =>
+    linkLabelsByUrl.get(url)?.some((candidate) => normalizeLabel(candidate) === normalizeLabel(label)) ?? false;
 
   // Read the labels from the rendered locale. Remove matching lines only when
   // the model also copied the corresponding verified footer link.
@@ -205,17 +220,35 @@ function stripRepeatedReplyFrame(
   const replyLines = answer.split("\n");
   for (let index = 0; index < replyLines.length; index++) {
     const line = replyLines[index]!;
-    const footerLabels = labelsByLinkLine.get(line.trim());
-    if (!footerLabels) {
+    const inlineLinks = [...line.matchAll(urlPattern)];
+    let linkEnd = 0;
+    // Some model replies include their own labels alongside the exact frame URLs.
+    const copiedInlineLinks = inlineLinks.length && inlineLinks.every((match) => {
+      const linkStart = match.index!;
+      const matched = isLinkLabel(line.slice(linkEnd, linkStart), match[0]);
+      linkEnd = linkStart + match[0].length;
+      return matched;
+    });
+    if (copiedInlineLinks && !line.slice(linkEnd).trim()) continue;
+
+    const trimmed = line.trim();
+    const footerLabels = labelsByLinkLine.get(trimmed);
+    if (!footerLabels && !isFrameLink(trimmed)) {
       bodyLines.push(line);
       continue;
     }
     let end = bodyLines.length;
-    for (const label of footerLabels) {
+    for (const label of footerLabels ?? []) {
       let preceding = end - 1;
       while (preceding >= 0 && !bodyLines[preceding]?.trim()) preceding--;
       if (bodyLines[preceding]?.trim() !== label) break;
       end = preceding;
+    }
+    if (end === bodyLines.length && isFrameLink(trimmed)) {
+      let preceding = end - 1;
+      while (preceding >= 0 && !bodyLines[preceding]?.trim()) preceding--;
+      if (preceding >= 0 && isLinkLabel(bodyLines[preceding]!, trimmed))
+        end = preceding;
     }
     bodyLines.length = end;
     if (bodyLines.at(-1)?.trim() === "") {
@@ -284,7 +317,7 @@ export function renderPublishedRecoveryReplyBoundaries(input: {
     return null;
   }
   const answer = input.acceptExactAiEnvelope
-    ? stripRepeatedReplyFrame(body, header, footer, variables)
+    ? stripRepeatedReplyFrame(body, header, footer, variables, reference.languageTag)
     : body;
   if (!answer && footer.endsWith(variables["checkout.url"]))
     return { header, body: answer, footer };
