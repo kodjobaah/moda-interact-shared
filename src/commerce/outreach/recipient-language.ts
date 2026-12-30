@@ -20,6 +20,7 @@ const NUMBERING_REGION_LANGUAGES: Partial<
   DE: "de",
   DK: "da",
   ES: "es",
+  FI: "fi",
   FR: "fr",
   GB: "en",
   IT: "it",
