@@ -114,7 +114,9 @@ export function createOperationalIncidentReporter(options: {
               occurrence.shopId !== null &&
               tx.notifySupportOnce
             ) {
-              await tx.notifySupportOnce({ incidentKey, occurrence });
+              const supportOccurrence = { ...occurrence };
+              delete supportOccurrence.providerResponse;
+              await tx.notifySupportOnce({ incidentKey, occurrence: supportOccurrence });
             }
             return {
               incidentKey,

@@ -115,18 +115,20 @@ class PgIncidentTransaction implements IncidentTransaction {
     occurrence: OperationalIncidentOccurrenceV1;
   }): Promise<boolean> {
     if (!this.incidentId) throw new Error("incident not loaded");
+    const capture = occurrence.providerResponse;
     const created = await rows<{ id: string }>(
       this.tx,
       `
       INSERT INTO support."OperationalIncidentEvent"
-        ("id", "incidentId", "eventType", "correlationId", "occurredAt", "errorMessage")
-      VALUES ($1::uuid, $2, 'OCCURRED', $3, $4::timestamptz, $5)
+        ("id", "incidentId", "eventType", "correlationId", "occurredAt", "errorMessage"${capture ? ', "providerResponse"' : ""})
+      VALUES ($1::uuid, $2, 'OCCURRED', $3, $4::timestamptz, $5${capture ? ", $6::jsonb" : ""})
       ON CONFLICT ("id") DO NOTHING RETURNING "id"`,
       occurrence.occurrenceId,
       this.incidentId,
       occurrence.correlationId,
       occurrence.occurredAt,
       occurrence.errorMessage ?? null,
+      ...(capture ? [JSON.stringify(capture)] : []),
     );
     if (!created.length) {
       if (this.newIncident)

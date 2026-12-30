@@ -269,6 +269,34 @@ try {
   console.log(
     "PASS ARCH-033 Shared reporter PostgreSQL transactions, concurrency, dedup, rollback and reopen",
   );
+
+  await test("real PostgreSQL: a provider response is preserved on its occurrence", async () => {
+    const id = randomUUID();
+    const providerResponse = {
+      operation: "products.list",
+      endpoint: "/wp-json/wc/v3/products",
+      httpStatus: 202,
+      contentType: "text/html",
+      payload: {
+        encoding: "utf8",
+        body: '<html>\r\n<meta content="/.well-known/sgcaptcha/?y=fixture">\n</html>',
+        truncated: false,
+      },
+    };
+    const occurrence = {
+      ...keyOccurrence(id, "MCP_WOOCOMMERCE_SITEGROUND_CAPTCHA"),
+      category: "PROVIDER_FAILURE",
+      shopId: null,
+      providerResponse,
+    };
+    assert.equal((await reporter.report(occurrence))?.recorded, true);
+    assert.equal((await reporter.report(occurrence))?.recorded, false);
+    const [event] = await query<{ providerResponse: unknown }>(
+      'SELECT "providerResponse" FROM support."OperationalIncidentEvent" WHERE "id" = $1::uuid',
+      id,
+    );
+    assert.deepEqual(event?.providerResponse, providerResponse);
+  });
 } finally {
   await prisma.$disconnect();
 }

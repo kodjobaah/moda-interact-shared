@@ -15,6 +15,30 @@ const smallIdentifier = z
   .max(64)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
 const opaqueId = z.string().uuid();
+export const MAX_OPERATIONAL_INCIDENT_RESPONSE_BYTES = 128 * 1024;
+export const OperationalIncidentProviderResponseSchema = z.strictObject({
+  operation: z.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/),
+  endpoint: z.string().max(256).regex(/^\/[^?#\x00-\x20]*$/).optional(),
+  httpStatus: z.number().int().min(100).max(599),
+  contentType: z.string().max(256).optional(),
+  contentEncoding: z.string().max(128).optional(),
+  providerRequestId: z.string().min(1).max(128).regex(/^[A-Za-z0-9._:-]+$/).optional(),
+  payload: z.strictObject({
+    encoding: z.enum(["utf8", "base64"]),
+    body: z.string().max(4 * Math.ceil(MAX_OPERATIONAL_INCIDENT_RESPONSE_BYTES / 3)),
+    truncated: z.boolean(),
+  }).refine(({ encoding, body }) => {
+    if (encoding === "utf8")
+      return !body.includes("\0") &&
+        Buffer.byteLength(body, "utf8") <= MAX_OPERATIONAL_INCIDENT_RESPONSE_BYTES;
+    const bytes = Buffer.from(body, "base64");
+    return bytes.length <= MAX_OPERATIONAL_INCIDENT_RESPONSE_BYTES &&
+      bytes.toString("base64") === body;
+  }, "Provider response body must fit the capture limit").optional(),
+});
+export type OperationalIncidentProviderResponse = z.infer<
+  typeof OperationalIncidentProviderResponseSchema
+>;
 export const OperationalIncidentOccurrenceV1Schema = z.strictObject({
   contractVersion: z.literal(OPERATIONAL_INCIDENT_CONTRACT_VERSION),
   sourceService: smallIdentifier,
@@ -41,6 +65,8 @@ export const OperationalIncidentOccurrenceV1Schema = z.strictObject({
     .max(512)
     .regex(/^[^\r\n\x00-\x1f\x7f]*$/)
     .optional(),
+  // Captured provider bodies are separate from summaries and support messages.
+  providerResponse: OperationalIncidentProviderResponseSchema.optional(),
 });
 export type OperationalIncidentOccurrenceV1 = z.infer<
   typeof OperationalIncidentOccurrenceV1Schema
