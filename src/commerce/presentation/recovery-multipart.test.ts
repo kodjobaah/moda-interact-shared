@@ -349,6 +349,7 @@ test("multipart is additive and digests bind exact roles, order, bodies and veri
     ),
   );
   const legacy = answer().plan;
+  assert.ok(legacy.kind === "TEXT");
   assert.equal(
     digestConversationMediaDeliveryPlan(legacy, hash),
     digestConversationDeliveryPlan(
