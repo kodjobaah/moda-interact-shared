@@ -278,6 +278,16 @@ export type InitialOutreachToolCall = CallContext &
         >;
       }
   );
+export type InitialOutreachOfferRequestDiagnostic = {
+  action: "USE_FIRST_PAGE_DEFAULTS" | "PREPARE_NO_OFFER";
+  modelStep: number;
+  reason: string;
+  requestedArguments: Record<string, unknown>;
+  effectiveArguments?: { limit: number; cursor: null };
+  issues?: { field: string; code: string }[];
+  omittedVerifiedOfferIds?: string[];
+};
+
 export interface InitialOutreachPorts {
   signal: AbortSignal;
   now(): Date;
@@ -292,6 +302,7 @@ export interface InitialOutreachPorts {
       lineKey: string | null;
       toolName: string | null;
       durationMs: number;
+      offerRequest?: InitialOutreachOfferRequestDiagnostic;
     },
     sourceError?: unknown,
   ): void;

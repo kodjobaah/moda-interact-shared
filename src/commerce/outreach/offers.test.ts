@@ -10,6 +10,7 @@ import {
   EligibilitySchema,
   GroupSchema,
   OfferDecisionSchema,
+  type InitialOutreachOfferRequestDiagnostic,
 } from "./contracts.js";
 test("FIXED reads only authorized details, uses live subtotal, rechecks selected details", async () => {
   const i = fixture();
@@ -415,7 +416,52 @@ test("AI can choose a verified coupon after receiving both candidate outcomes", 
   assert.equal(result.offerDecision.kind, "CHECKOUT_DISCOUNT");
   assert.equal(result.offerDecision.discoveryIncomplete, true);
 });
-test("AI normalizes an empty initial cursor and requires the returned cursor for the next page", async () => {
+test("Shared applies first-page defaults and logs the invalid requested arguments", async () => {
+  const i = fixture("WOOCOMMERCE");
+  i.policy.mode = "AI_BEST_APPLICABLE";
+  const p = ports(i, (call) =>
+    call.name === "commerce_get_product"
+      ? { product: product(i) }
+      : { mode: i.policy.mode, offers: [], cursor: null, truncated: false },
+  );
+  const diagnostics: unknown[] = [];
+  p.value.log = (event) => {
+    if (event.offerRequest) diagnostics.push(event);
+  };
+  p.value.modelInvoker = {
+    async invoke() {
+      return {
+        outputTokens: 10,
+        calls: [{
+          name: "commerce_get_discount_options",
+          arguments: { limit: 100, cursor: "unexpected-cursor" },
+        }],
+      };
+    },
+  };
+
+  const result = await evaluateInitialOutreach(i, p.value);
+  assert.equal(result.kind, "ready");
+  assert.deepEqual(p.calls[1]?.arguments, { limit: 20, cursor: null });
+  assert.deepEqual(diagnostics, [{
+    stage: "OFFER_SELECT",
+    runId: i.runId,
+    shopId: i.shopId,
+    reasonCode: "INVALID_RESULT",
+    lineKey: null,
+    toolName: "commerce_get_discount_options",
+    durationMs: 0,
+    offerRequest: {
+      action: "USE_FIRST_PAGE_DEFAULTS",
+      modelStep: 1,
+      reason: "INVALID_ARGUMENTS",
+      requestedArguments: { fields: ["limit", "cursor"], limit: 100, cursor: "NON_EMPTY_STRING" },
+      effectiveArguments: { limit: 20, cursor: null },
+      issues: [{ field: "limit", code: "too_big" }],
+    },
+  }]);
+});
+test("AI normalizes the first page and falls back if a later cursor is invalid", async () => {
   for (const secondCursor of ["next-page", ""]) {
     const i = fixture();
     i.policy.mode = "AI_BEST_APPLICABLE";
@@ -431,6 +477,10 @@ test("AI normalizes an empty initial cursor and requires the returned cursor for
         truncated: false,
       };
     });
+    const offerRequests: InitialOutreachOfferRequestDiagnostic[] = [];
+    p.value.log = ({ offerRequest }) => {
+      if (offerRequest) offerRequests.push(offerRequest);
+    };
     let step = 0;
     p.value.modelInvoker = {
       async invoke() {
@@ -462,11 +512,14 @@ test("AI normalizes an empty initial cursor and requires the returned cursor for
       );
       assert.deepEqual(observedCursors, [null, secondCursor]);
     } else {
-      assert.equal(
-        result.kind === "refused" && result.reasonCode,
-        "INVALID_RESULT",
-      );
+      assert.equal(result.kind, "ready");
+      assert.deepEqual(result.offerDecision, {
+        kind: "NO_VERIFIED_OFFER",
+        reasonCode: "INVALID_OFFER_REQUEST",
+        discoveryIncomplete: true,
+      });
       assert.deepEqual(observedCursors, [null]);
+      assert.deepEqual(offerRequests.at(-1)?.omittedVerifiedOfferIds, []);
     }
   }
 });
@@ -503,6 +556,29 @@ test("AI sends no offer when the active catalogue is empty without asking the mo
       "commerce_get_product",
     ],
   );
+});
+test("an invalid offer request cannot prepare a reminder for a changed basket", async () => {
+  const i = fixture();
+  i.policy.mode = "AI_BEST_APPLICABLE";
+  const p = ports(i, (_call, index) => ({
+    product: { ...product(i), ...(index > 1 ? { unitPrice: "99.00" } : {}) },
+  }));
+  p.value.modelInvoker = {
+    async invoke() {
+      return {
+        outputTokens: 10,
+        calls: [{
+          name: "submitInitialOutreachOffer",
+          arguments: { kind: "CHECKOUT_DISCOUNT", offerIds: ["unverified"] },
+        }],
+      };
+    },
+  };
+
+  const result = await evaluateInitialOutreach(i, p.value);
+  assert.equal(result.kind, "refused");
+  assert.equal(result.stage, "REVALIDATE");
+  assert.equal(result.reasonCode, "CURRENT_FACTS_CHANGED");
 });
 for (const invalidFields of [
   { id: "" },
@@ -544,7 +620,7 @@ for (const name of [
   "model steps",
   "output tokens",
 ])
-  test(`AI refuses ${name}`, async () => {
+  test(`AI handles ${name} within the checkout policy`, async () => {
     const i = fixture();
     i.policy.mode = "AI_BEST_APPLICABLE";
     const p = ports(i, (c) =>
@@ -597,13 +673,25 @@ for (const name of [
     };
     if (name === "model steps") i.limits.modelSteps = 1;
     const r = await evaluateInitialOutreach(i, p.value);
+    if (name === "malformed choice" || name === "unobserved choice") {
+      assert.equal(r.kind, "ready");
+      assert.deepEqual(r.offerDecision, {
+        kind: "NO_VERIFIED_OFFER",
+        reasonCode: "INVALID_OFFER_REQUEST",
+        discoveryIncomplete: true,
+      });
+      assert.deepEqual(p.calls.map(({ name }) => name), [
+        "commerce_get_product",
+        "commerce_get_discount_options",
+        "commerce_get_product",
+      ]);
+      return;
+    }
     assert.equal(
       r.kind === "refused" && r.reasonCode,
       ["alternative", "search"].includes(name)
         ? "OUTSIDE_CHECKOUT"
-        : ["model steps", "output tokens"].includes(name)
-          ? "BUDGET_EXHAUSTED"
-          : "INVALID_RESULT",
+        : "BUDGET_EXHAUSTED",
     );
   });
 for (const scenario of [

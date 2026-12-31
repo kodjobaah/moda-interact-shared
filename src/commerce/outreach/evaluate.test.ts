@@ -228,7 +228,7 @@ test("budget, cancellation, real deadline and late completion cannot return read
   r = await evaluateInitialOutreach(slow, p.value);
   assert.equal(r.kind === "refused" && r.reasonCode, "DEADLINE");
 });
-test("strict malformed/oversize input rejected before I/O and fingerprint excludes host IDs", async () => {
+test("invalid input is refused before I/O and the fingerprint excludes host IDs", async () => {
   for (const mutate of [
     (i: any) => {
       i.checkout.lines[0].quantity = 0;
@@ -238,6 +238,9 @@ test("strict malformed/oversize input rejected before I/O and fingerprint exclud
     },
     (i: any) => {
       i.checkout.extra = "x";
+    },
+    (i: any) => {
+      i.extra = "x".repeat(128 * 1024 + 1);
     },
     (i: any) => {
       i.instructions.merchantRevisionId = "missing";
@@ -256,17 +259,6 @@ test("strict malformed/oversize input rejected before I/O and fingerprint exclud
     assert.equal(r.kind === "refused" && r.reasonCode, "INPUT_INVALID");
     assert.equal(p.calls.length, 0);
   }
-  const oversized = { ...fixture(), extra: "x".repeat(131073) };
-  const oversizedPorts = ports();
-  const refusal = await evaluateInitialOutreach(
-    oversized,
-    oversizedPorts.value,
-  );
-  assert.equal(
-    refusal.kind === "refused" && refusal.reasonCode,
-    "RESULT_TOO_LARGE",
-  );
-  assert.equal(oversizedPorts.calls.length, 0);
   const i = fixture(),
     j = fixture();
   j.runId = "another-run";
@@ -278,6 +270,28 @@ test("strict malformed/oversize input rejected before I/O and fingerprint exclud
     fingerprintInitialOutreachBasket(j),
   );
   assert.ok(InitialOutreachEvaluationInputSchema.safeParse(i).success);
+});
+test("evaluates schema-valid input above 128 KiB", async () => {
+  const input = fixture();
+  const longInstructions = "商品情報を確認".repeat(1100);
+  Object.assign(input.instructions, {
+    platformText: longInstructions,
+    purposeText: longInstructions,
+    merchantText: longInstructions,
+    merchantRevisionId: "merchant-1",
+  });
+  input.checkout.lines = Array.from({ length: 100 }, (_, index) => ({
+    ...input.checkout.lines[0]!,
+    lineKey: `${"商".repeat(125)}-${index}`,
+    productId: `gid://shopify/Product/${"1".repeat(100)}`,
+    variantId: `gid://shopify/ProductVariant/${"2".repeat(80)}`,
+  }));
+  assert.ok(Buffer.byteLength(JSON.stringify(input), "utf8") > 128 * 1024);
+
+  const p = ports(input);
+  const result = await evaluateInitialOutreach(input, p.value);
+  assert.equal(result.kind, "ready");
+  assert.equal(p.calls.length, 2);
 });
 test("malformed product and foreign tenant envelope rejected", async () => {
   for (const value of [

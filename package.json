@@ -1,6 +1,6 @@
 {
   "name": "@modainteract/moda-interact-shared",
-  "version": "6.6.28",
+  "version": "6.6.29",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
