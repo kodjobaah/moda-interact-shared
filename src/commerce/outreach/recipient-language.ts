@@ -12,6 +12,7 @@ import {
 const NUMBERING_REGION_LANGUAGES: Partial<
   Record<CountryCode, ModaSupportedLanguageTag>
 > = {
+  AR: "es",
   AT: "de",
   AU: "en",
   BR: "pt-BR",

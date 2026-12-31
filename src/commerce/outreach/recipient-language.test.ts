@@ -10,6 +10,7 @@ test("maps a trusted international recipient by numbering region", () => {
     ["33612345678", "fr"],
     ["+442079460958", "en"],
     ["+5511987654321", "pt-BR"],
+    ["+5491123456789", "es"],
     ["+351912345678", "pt-PT"],
     ["+358412345678", "fi"],
     ["+8613812345678", "zh-Hans"],
